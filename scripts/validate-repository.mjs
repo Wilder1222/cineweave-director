@@ -85,6 +85,7 @@ const EXPECTED_CONDITION_CONTEXTS = [
   "color",
   "midjourney",
   "video_sound_delivery",
+  "high_constraint_prompt",
   "draft_revision",
   "skill_evaluation",
 ];
