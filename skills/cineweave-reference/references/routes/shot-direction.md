@@ -29,6 +29,8 @@
 
 注意力冲突、动作阶段选择或关键帧检查，阅读[镜头设计工作台](../optional/shot-design-workbench.md)对应小节。分开人物注意力、观众注意力和摄影机的信息披露。正面资产或明确 POV 请求可以看镜头。按目的选择预备、动作展开、结果或持续观察，不强加统一摄影处理。
 
+当一个场次包含显示屏／镜面内的独立事件、第三人称到第一人称的单向切换，或只允许发生一次的关键接触时，按需读取[高约束视频提示词编译](../optional/high-constraint-video-prompting.md)，显式锁定现实层与显示层、事件唯一承载镜头、切换触发及 POV 可见范围；不要把这些规则留在稿外分析。
+
 视频交接使用[视频表演与镜头设计](../optional/video-performance-direction.md)，分别编写表演／摄影机／焦点／环境／特效／声音轨，再用[时长与剪辑余量](../optional/video-timing-and-handles.md)保留有效动作和余量。用户要求节点化交付时，提示词使用[类型化标签](../optional/tagged-video-nodes.md)。平台控制以有日期的证据为边界，不能仅凭摄影术语推断接口能力。
 
 配角活动与联合导演评审使用[群像调度与逐镜评审](../optional/ensemble-direction-and-review.md)。可辨认背景人物有自己的任务和注意目标，依据实际可接收线索协调反应，并通过 `blocking`、构图及 `promptHandoff` 保留到交接。刻意空场不添加人群。
