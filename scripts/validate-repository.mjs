@@ -85,6 +85,7 @@ const EXPECTED_CONDITION_CONTEXTS = [
   "color",
   "midjourney",
   "video_sound_delivery",
+  "high_constraint_prompt",
   "draft_revision",
   "skill_evaluation",
 ];
@@ -852,6 +853,7 @@ const EXPECTED_SOURCE_DIRECTORIES = new Map([
     "evaluations/model-adaptation-retest-four-2026-10-31.md",
     "evaluations/model-adaptation-retest-four-review-2026-10-31.md",
     "evaluations/model-adaptation-retest-four-sources-2026-10-31.txt",
+    "evaluations/high-constraint-video-prompting-2026-11-29.md",
     "evaluations/model-adaptation-retest-path-2026-10-31.md",
     "evaluations/model-adaptation-retest-path-review-2026-10-31.md",
     "evaluations/model-adaptation-retest-path-sources-2026-10-31.txt",
