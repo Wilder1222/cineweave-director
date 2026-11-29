@@ -273,8 +273,8 @@ test("P1 plugin contains the registered 179 files; director leaf contains 178 fi
   assert.equal(plugin.skills[0].targetKinds.length, 43);
 
   const leaf = plan(value, { type: "skill", name: DIRECTOR });
-  assert.equal(leaf.files.length, 178);
-  assert.equal(leaf.sourceFiles.length, 178);
+  assert.equal(leaf.files.length, 179);
+  assert.equal(leaf.sourceFiles.length, 179);
   assert.equal(leaf.skills[0].root, ".");
   assert.equal(leaf.skills[0].destinationRoot, ".");
   assert.ok(leaf.files.includes("SKILL.md") && leaf.files.includes("LICENSE"));
@@ -308,7 +308,7 @@ test("enabled specialists reuse all 177 core files and replace only their two au
           assert.equal(entry.source, `${ownEntry ? skill.sourceRoot : CORE}/${local}`);
         }
         const leaf = plan(value, { type: "skill", name: skill.name });
-        assert.equal(leaf.files.length, 178);
+        assert.equal(leaf.files.length, 179);
         assert.deepEqual(leaf.exports, sort([...skill.exports.map((entry) => entry.destination.slice(skill.destinationRoot.length + 1)), "LICENSE"]).map((destination) => ({
           source: destination === "LICENSE" ? "LICENSE" : skill.exports.find((entry) => entry.destination === `${skill.destinationRoot}/${destination}`).source,
           destination,
@@ -325,7 +325,7 @@ test("export plan does not discover or create authoring roots from disk", async 
   await writeFile(join(source, "skills", "cineweave-extra", "rogue.md"), "must not export", "utf8");
   const model = validateSkillCatalog(await loadSkillCatalog(source), value);
   const exported = createSkillExportPlan(source, model, value);
-  assert.equal(exported.files.length, 356);
+  assert.equal(exported.files.length, 358);
   assert.ok(exported.sourceFiles.includes(`skill-sources/${PLATFORM}/SKILL.md`));
   assert.ok(!exported.files.some((path) => path.includes("cineweave-extra")));
   assert.deepEqual(sort(await readdir(source)), ["skill-catalog.json", "skills"]);
@@ -375,7 +375,7 @@ test("unreviewed, missing, duplicate, and colliding canonical inventory paths fa
 test("manifest paths and resource counts cannot silently expand or shrink the shared profile", async (t) => {
   const cases = [
     ["missing reference", (value) => { value.lifecycle.references.pop(); }, /exactly 56 references/],
-    ["extra reference", (value) => { value.lifecycle.references.push({ path: "references/extra.md" }); }, /exactly 55 references/],
+    ["extra reference", (value) => { value.lifecycle.references.push({ path: "references/extra.md" }); }, /exactly 56 references/],
     ["missing support schema", (value) => { value.index.supportSchemas.pop(); }, /exactly 4 support schemas/],
     ["duplicate reference", (value) => { value.lifecycle.references[0].path = value.lifecycle.references[1].path; }, /contains duplicate paths/],
     ["duplicate schema", (value) => { value.index.contracts[0].schema = value.index.contracts[1].schema; }, /contains duplicate paths/],
