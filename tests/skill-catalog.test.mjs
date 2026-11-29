@@ -256,16 +256,16 @@ test("temporary catalogs load exact identities and reject filesystem-controlled 
   await assert.rejects(() => loadSkillCatalog(source), /fields mismatch/);
 });
 
-test("P1 plugin contains the registered 179 files; director leaf contains 178 files", () => {
+test("P1 plugin contains the registered 180 files; director leaf contains 179 files", () => {
   const value = fixture();
   const plugin = plan(value);
-  assert.equal(plugin.files.length, 179);
-  assert.equal(plugin.sourceFiles.length, 179);
+  assert.equal(plugin.files.length, 180);
+  assert.equal(plugin.sourceFiles.length, 180);
   assert.deepEqual(plugin.files, value.files);
   assert.deepEqual(plugin.exports.map((entry) => entry.source), value.files);
   assert.ok(plugin.exports.every((entry) => entry.source === entry.destination));
   assert.deepEqual(plugin.skills.map((skill) => skill.name), [DIRECTOR]);
-  assert.equal(plugin.skills[0].files.length, 177);
+  assert.equal(plugin.skills[0].files.length, 178);
   assert.equal(plugin.skills[0].root, CORE);
   assert.equal(plugin.skills[0].sourceRoot, CORE);
   assert.equal(plugin.skills[0].destinationRoot, CORE);
@@ -283,18 +283,18 @@ test("P1 plugin contains the registered 179 files; director leaf contains 178 fi
   assert.deepEqual(leaf.skills[0].files, sort(value.files.filter((path) => path.startsWith(`${CORE}/`)).map((path) => path.slice(CORE.length + 1))));
 });
 
-test("enabled specialists reuse all 177 core files and replace only their two authoring surfaces", async (t) => {
+test("enabled specialists reuse all 178 core files and replace only their two authoring surfaces", async (t) => {
   for (let stage = 2; stage <= 4; stage += 1) {
     await t.test(`stage ${stage}`, () => {
       const value = fixture(stage);
       const exported = plan(value);
-      assert.equal(exported.files.length, 2 + 177 * stage);
-      assert.equal(exported.sourceFiles.length, 179 + 2 * (stage - 1));
+      assert.equal(exported.files.length, 2 + 178 * stage);
+      assert.equal(exported.sourceFiles.length, 180 + 2 * (stage - 1));
       assert.equal(exported.exports.length, exported.files.length, "one source may have several destinations");
       assert.deepEqual(exported.skills.map((skill) => skill.name), NAMES.slice(0, stage));
       for (const skill of exported.skills) {
-        assert.equal(skill.files.length, 177);
-        assert.equal(skill.exports.length, 177);
+        assert.equal(skill.files.length, 178);
+        assert.equal(skill.exports.length, 178);
         assert.equal(skill.sourceRoot, skill.name === DIRECTOR ? CORE : `skill-sources/${skill.name}`);
         for (const key of ["contracts", "lifecycle", "index"]) assert.equal(skill[key], value[key]);
         assert.deepEqual(skill.actualKinds, contracts.contractKinds.filter((kind) => {
