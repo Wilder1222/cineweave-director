@@ -67,3 +67,5 @@ Seedance 2.5 适配只读[该模型专节](references/optional/video-model-pract
 规范复制稿按[内部闭合规则](references/optional/video-platform-adaptation.md#复制稿的内部闭合)检查：`promptBody` 与 `renderedPrompt.body` 逐字符相等；参数 ID／order 唯一，按 order 渲染一次，参数尾用 ASCII 空格连接，`copyText` 等于正文及有条件的单个 ASCII 空格与参数尾。不得 Unicode 归一化或改准确文案。方言语法仅依已定义证据；这项装配规则不能外推所有平台。检查正文和最终复制稿没有额外 flag、私有本地／file 定位符、凭据或签名私链。
 
 绑定 ID／占位符与正文 `REF_` 声明闭合；附件占位可在旁路表。同名参考类别的数量与互斥关系按精确界面证据判断，不一律当单素材槽。能力／许可未知时保留 `unknown` 和相应未就绪状态，不用结构通过提升为 `ready_for_human`；已有实际媒体的限定评审也不补造缺失参数。所用检查器只记录真实运行结果，媒体验收仍需真实返回文件与证据。
+
+复杂场次按[高约束场次](references/optional/scene-directing-pipeline.md#高约束场次从导演母稿到逐镜验收)消费导演的逐镜稿；交付时间、生成单元和慢动作意图分别投射，不用超长稿冒充单次可执行，不隐式丢掉硬锁。
