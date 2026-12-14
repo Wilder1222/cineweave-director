@@ -441,8 +441,178 @@ export function withChineseVideoSummary(result) {
   } };
 }
 
+// Opt-in sequence workpaper. Not a root contract or an external render engine.
+export const SEQUENCE_FORMAT = "cineweave-sequence-workpaper/v1";
+const sequenceRoles = new Set(["identity", "look", "scene", "prop", "performance", "frame", "vfx_texture", "sound"]);
+const cueKinds = new Set(["ambience", "foley", "effect", "dialogue", "music", "silence"]);
+const evidenceKinds = new Map([
+  ["text_only", new Set()], ["local_previs", new Set(["picture", "audio"])],
+  ["actual_video", new Set(["picture", "audio"])],
+]);
+const sha256 = (s) => typeof s === "string" && /^[a-f0-9]{64}$/u.test(s);
+const idText = (s) => typeof s === "string" && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$/u.test(s);
+const time = (n) => integer(n) && n <= 10_000_000;
+const smallLimit = (n) => integer(n, true) && n <= 10_000;
+const phaseSet = new Set(["idle", "motion", "release"]);
+const rows = (x) => Array.isArray(x) ? x : [];
+const line = (value) => value.trim();
+
+export function compileSequenceWorkpaper(book) {
+  const errors = [], warnings = [], pending = [];
+  const fail = (code, detail, at = null) => errors.push(issue(code, detail, at));
+  const warn = (code, detail, at = null) => warnings.push(issue(code, detail, at));
+  const defer = (code, detail, at = null) => pending.push(issue(code, detail, at));
+  const finish = (prompts = [], review = [], recommendation = "not_evaluated") => ({
+    format: SEQUENCE_FORMAT, valid: !errors.length, status: errors.length ? "invalid" : "design_only",
+    mediaVerified: false, productionReady: false, errors, warnings, pending,
+    recommendation, prompts: errors.length ? [] : prompts, review: errors.length ? [] : review,
+  });
+  if (!record(book) || book.format !== SEQUENCE_FORMAT) {
+    fail("SEQUENCE_FORMAT", "须提供序列工作纸，而不是原提示词或媒体验收回执。");
+    return finish();
+  }
+  const fps = book.editFps;
+  if (!integer(fps, true) || fps > 240) fail("EDIT_FPS", "交付时间基须为 1–240 的整数帧率；非整数帧率沿用已有视频工作表。");
+  const clip = record(book.platformLimit) ? book.platformLimit : null;
+  const canCheckDuration = clip && clip.status === "documented" && text(clip.source) &&
+    [clip.platform, clip.model, clip.surface, clip.mode].every(text) && time(clip.maxFrames) && clip.maxFrames > 0 && clip.editFps === fps;
+  if (book.platformLimit !== undefined && !canCheckDuration) fail("PLATFORM_LIMIT_SCOPE", "时长上限须带明确平台、模型、界面、模式、来源和匹配时间基；未知时留空。");
+  if (!canCheckDuration) defer("PLATFORM_PENDING", "可输出中立工作稿；外部平台单次时长、参考槽和控制方式待核。");
+  const policy = record(book.policy) ? book.policy : {};
+  if (!text(policy.look) || !["allowed", "forbidden", "unspecified"].includes(policy.music)) fail("GLOBAL_POLICY", "声明全场视觉基线和音乐策略，不可沿用参考作的风格禁用项。");
+  if (policy.hardLocks !== undefined && (!Array.isArray(policy.hardLocks) || !policy.hardLocks.every(text))) fail("GLOBAL_LOCKS", "硬约束列表只能含非空文本。");
+  if (policy.aspectRatio !== undefined && (typeof policy.aspectRatio !== "string" || !/^\d{1,5}:\d{1,5}$/u.test(policy.aspectRatio) || policy.aspectRatio.split(":").some(n => Number(n) === 0))) fail("ASPECT_RATIO", "画幅须为非零宽高比。");
+  if (policy.maxBeatsPerShot !== undefined && !smallLimit(policy.maxBeatsPerShot)) fail("BEAT_BUDGET", "单镜自定义节拍预算须为正整数。");
+  if (!record(book.initialState) || !Object.entries(book.initialState).every(([k,v]) => idText(k) && text(v))) fail("INITIAL_STATE", "需声明可追踪的初态；无连续状态时可传空对象。");
+  const state = new Map(Object.entries(record(book.initialState) ? book.initialState : {}));
+  const refs = new Map(), shotIds = new Set(), eventIds = new Set(), cueIds = new Set();
+  if (!Array.isArray(book.references)) fail("REFERENCE_LIST", "参考表必须是数组，可为空。");
+  for (const ref of rows(book.references)) {
+    if (!record(ref) || !idText(ref.id) || refs.has(ref.id) || !sequenceRoles.has(ref.role) || !text(ref.use) || !["pending","bound"].includes(ref.binding)) {
+      fail("REFERENCE", "参考 ID 不得重复，且需用途、合法职责和绑定状态。"); continue;
+    }
+    if (ref.binding === "bound" && (!idText(ref.assetId) || !text(ref.version) || !sha256(ref.sha256))) fail("REFERENCE_IDENTITY", "已绑定参考须登记资产 ID、版本和摘要。", ref.id);
+    if (ref.binding === "pending") defer("REFERENCE_PENDING", "参考素材尚未绑定；本稿不能声称可直接提交。", ref.id);
+    if (ref.role === "vfx_texture" && (!text(ref.exclude) || ref.asFrame !== false)) fail("TEXTURE_ROLE_LEAK", "材质参考必须写排除项且不得成为首帧、过场或独立镜头。", ref.id);
+    refs.set(ref.id, ref);
+  }
+  if (!Array.isArray(book.shots) || book.shots.length === 0) fail("SHOT_LIST", "至少一个镜头。");
+  const prompts = [], review = [];
+  let cursor = 0, split = false;
+  for (const s of rows(book.shots)) {
+    if (!record(s) || !idText(s.id) || shotIds.has(s.id) || !time(s.startFrame) || !time(s.endFrame) || s.startFrame !== cursor || s.endFrame <= s.startFrame) {
+      fail("SHOT_RANGE", "镜头 ID 须唯一，时间从零开始、连续、正长、左闭右开。", s?.id); continue;
+    }
+    shotIds.add(s.id); cursor = s.endFrame;
+    const local = (n) => time(n) && n < s.endFrame - s.startFrame;
+    if (![s.purpose, s.camera, s.entry, s.exit].every(text)) fail("SHOT_DIRECTING", "逐镜声明叙事任务、机位、起态与出态。", s.id);
+    if (canCheckDuration && s.endFrame - s.startFrame > clip.maxFrames) {
+      split = true; warn("GEN_WINDOW", "单镜超过所给界面上限；须拆生成段并显式锚定承接，不自动裁剧情。", s.id);
+    }
+    const refIds = rows(s.references).filter(idText);
+    if (!Array.isArray(s.references) || refIds.length !== s.references.length || new Set(refIds).size !== refIds.length || !refIds.every(k => refs.has(k))) fail("SHOT_REFERENCE", "镜头参考须唯一且能解析到职责表。", s.id);
+    const declared = new Map();
+    for (const item of rows(s.carryIn)) {
+      if (!record(item) || !idText(item.target) || declared.has(item.target) || !state.has(item.target) ||
+          item.state !== state.get(item.target) || !["visible", "offscreen"].includes(item.visibility)) {
+        fail("STATE_CONTINUITY", "承接状态漂移、缺初态或重复；画外状态也需声明。", s.id); continue;
+      }
+      declared.set(item.target, item);
+    }
+    if (!Array.isArray(s.carryIn) || ![...state.keys()].every(k => declared.has(k))) fail("STATE_COVERAGE", "镜头应列出本场所有已追踪状态，标明画内或画外继承。", s.id);
+    const events = new Map(), eventLines = [], cueLines = [];
+    let previous = -1;
+    if (!Array.isArray(s.beats) || !s.beats.length) fail("BEATS", "至少写一个可见节拍；静止镜头也描述观察或保持。",s.id);
+    const beatLimit = smallLimit(policy.maxBeatsPerShot) ? policy.maxBeatsPerShot : 3;
+    if (rows(s.beats).length > beatLimit) { split = true; warn("BEAT_DENSITY", "超出本轮导演节拍预算，建议分镜或预演；这不是供应商硬上限。",s.id); }
+    for (const b of rows(s.beats)) {
+      if (!record(b) || !idText(b.id) || eventIds.has(b.id) || !local(b.frame) || b.frame <= previous || ![b.action, b.visibleResult].every(text)) {
+        fail("BEAT", "节拍 ID 须全场唯一，时间递增且在镜内，需动作及可见结果。", s.id); continue;
+      }
+      previous = b.frame; eventIds.add(b.id); events.set(b.id, b);
+      const hasContact = record(b.contact) && [b.contact.source,b.contact.target,b.contact.response].every(text);
+      if (b.contact !== undefined && !hasContact) fail("CONTACT", "接触事件须讲清来源、目标及可见反馈。",b.id);
+      if (b.stateDelta !== undefined && !Array.isArray(b.stateDelta)) fail("STATE_DELTA", "状态变化列表无效。",b.id);
+      const deltas = new Set();
+      for (const d of rows(b.stateDelta)) {
+        if (!record(d) || !state.has(d.target) || deltas.has(d.target) || state.get(d.target) !== d.from || !text(d.to) || d.to === d.from || !text(d.cause)) {
+          fail("STATE_TRANSITION", "状态变化需要准确旧态、新态和明确原因，不能悄悄重置。", b.id); continue;
+        }
+        deltas.add(d.target); state.set(d.target, d.to);
+      }
+      const hasVfx = record(b.vfx) && phaseSet.has(b.vfx.phase) && text(b.vfx.anchor) &&
+          text(b.vfx.integratesWith) && text(b.vfx.preserve) && idText(b.vfx.reference) &&
+          refs.get(b.vfx.reference)?.role === "vfx_texture" && refIds.includes(b.vfx.reference);
+      if (b.vfx !== undefined && !hasVfx) {
+        fail("VFX_ANCHOR", "特效须按阶段贴附主体或环境，注明与现场材质/光的交互和需保持清晰的目标，只消费已登记材质参考。",b.id);
+      }
+      eventLines.push([b.frame + "f " + line(b.action) + " → " + line(b.visibleResult),
+        hasContact && `接触：${b.contact.source} → ${b.contact.target} → ${b.contact.response}`,
+        rows(b.stateDelta).filter(d => record(d) && [d.target,d.from,d.to,d.cause].every(text)).map(d=>`${d.target}: ${d.from} → ${d.to}（${d.cause}）`).join("；"),
+        hasVfx && `特效(${b.vfx.phase})贴附 ${b.vfx.anchor}，与${b.vfx.integratesWith}互动，保留${b.vfx.preserve}清晰。`].filter(Boolean).join("｜"));
+    }
+    if (!Array.isArray(s.sound)) fail("SOUND_LIST", "声轨须明确为空或逐项声明。", s.id);
+    for (const cue of rows(s.sound)) {
+      if (!record(cue) || !idText(cue.id) || cueIds.has(cue.id) || !cueKinds.has(cue.type) || !local(cue.frame) || !text(cue.description)) {
+        fail("SOUND_CUE", "声音 ID 须唯一，声源意图和入点须可检查。", s.id); continue;
+      }
+      cueIds.add(cue.id);
+      if (policy.music === "forbidden" && cue.type === "music") fail("MUSIC_LOCK", "禁止配乐与音乐事件冲突。",cue.id);
+      const anchor = idText(cue.anchor) ? events.get(cue.anchor) : null;
+      if (cue.anchor !== undefined && !anchor) fail("SOUND_ANCHOR", "锚点须是本镜已登记的画面节拍；跨切声音桥留交付时间线。",cue.id);
+      if (anchor && cue.frame !== anchor.frame && !text(cue.offsetReason)) warn("AV_OFFSET_UNEXPLAINED", "声画入点有偏移；检查是否为有意的叙事偏移。",cue.id);
+      cueLines.push(`${cue.frame}f ${cue.type}：${cue.description}${anchor ? `（画面锚点 ${anchor.frame}f）` : ""}`);
+      if (anchor) review.push({ shotId:s.id, cueId:cue.id, type:"audio_to_picture", frame:s.startFrame+cue.frame,
+        anchorFrame:s.startFrame+anchor.frame, status:"pending_media" });
+    }
+    const confirmedRefs = refIds.map(k => refs.get(k)).filter(Boolean);
+    if ([s.purpose,s.camera,s.entry,s.exit,policy.look].every(text)) prompts.push({ shotId:s.id,
+      startFrame:s.startFrame, endFrame:s.endFrame, references: confirmedRefs.map(r => ({
+        id:r.id, role:r.role, binding:r.binding, use:r.use, ...(text(r.exclude) ? {exclude:r.exclude} : {}),
+        ...(r.binding === "bound" ? {assetId:r.assetId, version:r.version, sha256:r.sha256} : {}),
+        ...(r.role === "vfx_texture" ? {asFrame:false} : {}),
+      })), copyStatus:confirmedRefs.some(r=>r.binding==="pending") ? "conditional" : "neutral_draft",
+      prompt: [`交付时间基：${fps}fps${text(policy.aspectRatio) ? ` / ${policy.aspectRatio}` : ""}；本镜 ${s.endFrame-s.startFrame} 帧。`,
+        `视觉：${line(policy.look)}。`, `目的与摄影：${line(s.purpose)}；${line(s.camera)}。`,
+        ...(policy.music === "forbidden" ? ["声音：无配乐。"] : []),
+        ...rows(policy.hardLocks).filter(text), ...confirmedRefs.map(r=>`参考 ${r.id}（${r.role}）：${r.use}${text(r.exclude)? `；不继承${r.exclude}` : ""}${r.role==="vfx_texture" ? "；不得直接入画作首帧或转场" : ""}。`),
+        `起态：${line(s.entry)}。`, ...[...declared.values()].map(d=>`承接：${d.target}=${d.state}（${d.visibility==="visible"?"画内":"画外"}）。`),
+        ...eventLines, `出态：${line(s.exit)}。`, ...cueLines].join("\n") });
+  }
+  if (!time(book.totalFrames) || !cursor || book.totalFrames !== cursor) fail("TOTAL_FRAMES", "总帧数应与最后镜头出点一致。");
+  const receipts = new Map();
+  if (book.evidence !== undefined && !Array.isArray(book.evidence)) fail("EVIDENCE_LIST", "证据声明须为数组。");
+  for (const e of rows(book.evidence)) {
+    if (!record(e) || !idText(e.id) || receipts.has(e.id) || !evidenceKinds.has(e.kind) || !text(e.source) ||
+        (e.kind !== "text_only" && (!idText(e.candidate) || !text(e.version) || !sha256(e.sha256)))) {
+      fail("EVIDENCE", "证据需独立来源；媒体声明须绑定候选、版本、摘要。",e?.id); continue;
+    }
+    receipts.set(e.id,e);
+  }
+  if (book.observations !== undefined && !Array.isArray(book.observations)) fail("OBSERVATION_LIST", "观察声明须为数组。");
+  for (const o of rows(book.observations)) {
+    const e = record(o) ? receipts.get(o.evidence) : null;
+    const s = record(o) ? rows(book.shots).find(sh=>sh?.id===o.shotId) : null;
+    if (!e || !s || !evidenceKinds.get(e.kind).has(o.channel) || o.candidate !== e.candidate ||
+        o.version !== e.version || o.sha256 !== e.sha256 || !time(o.frame) || o.frame < s.startFrame || o.frame >= s.endFrame ||
+        !["matches","differs","unclear"].includes(o.result) || !text(o.detail)) {
+      fail("OBSERVATION_SCOPE", "声画观察须来自相应媒介，绑定同候选和版本并落在镜头时间区间。",o?.shotId); continue;
+    }
+    review.push({ ...o, status:"declared_only", scope:e.kind });
+  }
+  // Be explicit: checking declared provenance never decodes bytes.
+  defer("MEDIA_NOT_DECODED", "仅检查声明和提示词结构；不读取媒体，不可提升实际效果或生产状态。");
+  return finish(prompts, review, split ? "split_or_previs" : canCheckDuration && cursor > clip.maxFrames ? "separate_generation_units" : "use_shot_prompts");
+}
+
 function main(args) {
-  if (args.length === 1 && args[0] === "--help") { console.log(`用法：node check-video-plan.mjs worksheet.json [--evaluation-date YYYY-MM-DD]\n只读检查 ${FORMAT} 工作表与可选返回音频声明；省略评估日期时不读取系统今天。向标准输出返回 JSON 和中文摘要，不调用平台、不写文件。`); return; }
+  if (args.length === 2 && args[0] === "--sequence") {
+    const result = compileSequenceWorkpaper(parseJsonStrict(readFileSync(args[1], "utf8")));
+    console.log(JSON.stringify(result, null, 2));
+    if (!result.valid) process.exitCode = 1;
+    return;
+  }
+  if (args.length === 1 && args[0] === "--help") { console.log(`用法：node check-video-plan.mjs worksheet.json [--evaluation-date YYYY-MM-DD]\n或：node check-video-plan.mjs --sequence sequence.json\n只读检查 ${FORMAT} 工作表与可选返回音频声明；省略评估日期时不读取系统今天。向标准输出返回 JSON 和中文摘要，不调用平台、不写文件。`); return; }
   let path, evaluationDate;
   for (let index = 0; index < args.length; index++) {
     if (args[index] === "--evaluation-date") {

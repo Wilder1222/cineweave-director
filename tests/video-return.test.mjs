@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { FORMAT, NODE_TAGS, validateVideoWorkbook }
+import { FORMAT, NODE_TAGS, validateVideoWorkbook, SEQUENCE_FORMAT, compileSequenceWorkpaper }
   from "../skills/cineweave-director/scripts/check-video-plan.mjs";
 import { validateAudioReturns } from "../skills/cineweave-director/scripts/check-audio-returns.mjs";
 
@@ -370,4 +370,100 @@ test("explicit narration block pairing still allows a shared ambient layer", () 
     sourceRangeMs: { start: 0, end: 1000 }, usage: "loop", sync: { sourceMs: 0, targetFrame: 0 } }));
   book.audioReturns.push(bg); const result = check(book);
   assert.equal(result.valid, true); assert.equal(result.audioReturnChecks?.length, 4); assert.equal(result.measurementVerified, false);
+});
+
+function sequence() {
+  const sha = "a".repeat(64);
+  return {format:SEQUENCE_FORMAT, editFps:24,totalFrames:192,
+    policy:{look:"写实雨后玻璃工坊；右窗柔光",music:"forbidden",aspectRatio:"16:9",hardLocks:["保持原色与同一空间。"]},
+    initialState:{glass:"有雾",actor:"窗左"},
+    references:[
+      {id:"actorA",role:"identity",use:"面部身份",binding:"bound",assetId:"A",version:"v1",sha256:sha,exclude:"参考背景"},
+      {id:"condensation",role:"vfx_texture",use:"玻璃水纹",exclude:"构图和人物",asFrame:false,binding:"pending"},
+    ],
+    evidence:[{id:"prompt",kind:"text_only",source:"作者的文字说明"},
+      {id:"previs2",kind:"local_previs",source:"自制独立预演",candidate:"demoA",version:"v2",sha256:sha}],
+    observations:[{evidence:"previs2",shotId:"Sh2",channel:"audio",candidate:"demoA",version:"v2",sha256:sha,frame:150,result:"matches",detail:"独立测量的声效入点。"}],
+    shots:[
+      {id:"Sh1",startFrame:0,endFrame:96,purpose:"看到雾痕被擦开",camera:"固定中景",entry:"窗上均匀薄雾",
+        exit:"玻璃中间有一条擦痕",references:["actorA","condensation"],
+        carryIn:[{target:"glass",state:"有雾",visibility:"visible"},{target:"actor",state:"窗左",visibility:"visible"}],
+        beats:[{id:"wipe",frame:40,action:"抹布擦过",visibleResult:"露出一条清晰玻璃",
+          contact:{source:"抹布",target:"玻璃",response:"水珠被推到右缘"},
+          stateDelta:[{target:"glass",from:"有雾",to:"有擦痕",cause:"抹布擦过"}],
+          vfx:{phase:"motion",reference:"condensation",anchor:"玻璃右缘",integratesWith:"侧窗漫反射",preserve:"手部和擦痕"}}],
+        sound:[{id:"cloth",frame:40,type:"foley",description:"布擦玻璃",anchor:"wipe"}]},
+      {id:"Sh2",startFrame:96,endFrame:192,purpose:"看见雾痕仍在",camera:"固定近景",entry:"玻璃保留上镜擦痕",
+        exit:"水珠沿窗缝下降",references:[],
+        carryIn:[{target:"glass",state:"有擦痕",visibility:"visible"},{target:"actor",state:"窗左",visibility:"offscreen"}],
+        beats:[{id:"water",frame:54,action:"水滴落下",visibleResult:"窗沿水波扩开"}],
+        sound:[{id:"drip",frame:54,type:"effect",description:"窗沿滴声",anchor:"water"}]},
+    ]};
+}
+const sequenceCodes = r => r.errors.map(x => x.code);
+test("sequence opt-in emits independent neutral prompts and timecoded pending checks", () => {
+  const x=sequence(), result=compileSequenceWorkpaper(x);
+  assert.equal(result.valid,true); assert.equal(result.mediaVerified,false); assert.equal(result.productionReady,false);
+  assert.match(result.prompts[0].prompt,/不得直接入画作首帧或转场/);
+  assert.equal(result.prompts[0].references[0].assetId,"A");
+  assert.equal(result.prompts[0].references[1].asFrame,false);
+  assert.match(result.prompts[0].prompt,/抹布 → 玻璃 → 水珠被推到右缘/);
+  assert.match(result.prompts[1].prompt,/actor=窗左（画外）/);
+  assert.ok(result.prompts.every(s=>s.prompt.includes("声音：无配乐。")));
+  assert.deepEqual(result.prompts.map(p=>p.copyStatus),["conditional","neutral_draft"]);
+  assert.equal(result.review.find(a=>a.cueId==="drip").anchorFrame,150);
+  assert.equal(result.review.find(a=>a.evidence==="previs2").status,"declared_only");
+  assert.ok(result.pending.some(x=>x.code==="MEDIA_NOT_DECODED"));
+});
+for (const [name, mutate, code] of [
+  ["non-contiguous cuts", b=>{b.shots[1].startFrame++},"SHOT_RANGE"],
+  ["wrong total", b=>{b.totalFrames--},"TOTAL_FRAMES"],
+  ["state reset", b=>{b.shots[1].carryIn[0].state="有雾"},"STATE_CONTINUITY"],
+  ["missing offscreen state", b=>{b.shots[1].carryIn.pop()},"STATE_COVERAGE"],
+  ["unexplained state change", b=>{b.shots[0].beats[0].stateDelta[0].cause=""},"STATE_TRANSITION"],
+  ["texture used as frame", b=>{b.references[1].asFrame=true},"TEXTURE_ROLE_LEAK"],
+  ["effect hijacks identity reference", b=>{b.shots[0].beats[0].vfx.reference="actorA"},"VFX_ANCHOR"],
+  ["ungrounded contact", b=>{delete b.shots[0].beats[0].contact.response},"CONTACT"],
+  ["music conflict", b=>{b.shots[0].sound[0].type="music"},"MUSIC_LOCK"],
+  ["cross-shot sound anchor", b=>{b.shots[0].sound[0].anchor="water"},"SOUND_ANCHOR"],
+  ["text cited as audio", b=>{b.observations[0].evidence="prompt"},"OBSERVATION_SCOPE"],
+  ["stale version", b=>{b.observations[0].version="v1"},"OBSERVATION_SCOPE"],
+  ["mismatched digest", b=>{b.observations[0].sha256="b".repeat(64)},"OBSERVATION_SCOPE"],
+  ["float fps", b=>{b.editFps=23.976},"EDIT_FPS"],
+  ["model-less limit", b=>{b.platformLimit={maxFrames:48}},"PLATFORM_LIMIT_SCOPE"],
+  ["malformed reference row", b=>{b.shots[0].references=[{toString:""}]},"SHOT_REFERENCE"],
+  ["malformed effect anchor", b=>{b.shots[0].beats[0].vfx.anchor={toString:"no"}},"VFX_ANCHOR"],
+  ["malformed contact target", b=>{b.shots[0].beats[0].contact.target={toString:"no"}},"CONTACT"],
+  ["malformed change cause", b=>{b.shots[0].beats[0].stateDelta[0].cause={toString:"no"}},"STATE_TRANSITION"],
+]) test("sequence blocks "+name,()=>{
+  const b=sequence(); mutate(b); const r=compileSequenceWorkpaper(b);
+  assert.equal(r.valid,false); assert.ok(sequenceCodes(r).includes(code),JSON.stringify(r.errors));assert.deepEqual(r.prompts,[]);
+});
+
+test("director budget and documented generation window flag splitting, never truncate", ()=>{
+  const b=sequence(); b.policy.maxBeatsPerShot=1;
+  b.shots[0].beats.push({id:"linger",frame:70,action:"停住",visibleResult:"擦痕保持"});
+  b.platformLimit={platform:"fixture",model:"fixture",surface:"fixture",mode:"reference",status:"documented",source:"fixture:declared limit",editFps:24,maxFrames:72};
+  const r=compileSequenceWorkpaper(b);assert.equal(r.valid,true);
+  assert.equal(r.recommendation,"split_or_previs");
+  for (const code of ["BEAT_DENSITY","GEN_WINDOW"]) assert.ok(r.warnings.some(x=>x.code===code));
+  assert.equal(r.prompts[1].endFrame,192);
+  assert.match(r.prompts[0].prompt,/擦痕保持/);
+});
+test("declared A/V offset requires rationale and never edits media or timing", ()=>{
+  const b=sequence();b.shots[1].sound[0].frame=61;
+  let r=compileSequenceWorkpaper(b);
+  assert.ok(r.warnings.some(x=>x.code==="AV_OFFSET_UNEXPLAINED"));
+  assert.equal(r.review.find(a=>a.cueId==="drip").frame-r.review.find(a=>a.cueId==="drip").anchorFrame,7);
+  b.shots[1].sound[0].offsetReason="故意切到画外声";r=compileSequenceWorkpaper(b);
+  assert.ok(!r.warnings.some(x=>x.code==="AV_OFFSET_UNEXPLAINED"));
+});
+test("sequence CLI accepts strict JSON and does not mutate the input", (t)=>{
+  const root=mkdtempSync(join(tmpdir(),"cw-sequence-"));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const input=join(root,"input.json"), bytes=JSON.stringify(sequence());writeFileSync(input,bytes);
+  const checker=fileURLToPath(new URL("../skills/cineweave-director/scripts/check-video-plan.mjs",import.meta.url));
+  const p=spawnSync(process.execPath,[checker,"--sequence",input],{encoding:"utf8"});
+  assert.equal(p.status,0,p.stderr);assert.equal(JSON.parse(p.stdout).format,SEQUENCE_FORMAT);
+  assert.equal(readFileSync(input,"utf8"),bytes);
 });
