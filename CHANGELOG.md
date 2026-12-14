@@ -2,6 +2,11 @@
 
 记录 CineWeave Director 的重要变化。版本、日期和历史边界保留，说明改用中文。
 
+## 未发布 · 2026-12-14 · 高约束视频提示词编译
+
+- 复杂视频任务可按需读取[高约束视频提示词编译指南](skills/cineweave-director/references/optional/high-constraint-video-prompting.md)，逐镜核对道具状态、唯一事件、单向视点切换和屏幕内外的声画边界。
+- 新增[25 秒办公室短片文字评测矩阵](tests/evaluations/high-constraint-video-prompting-2026-11-29.md)，并逐文件核对三个专业 Skill 的导出路径和内容。Studio 输入协议不变。
+
 ## 未发布 · 2026-11-08 · Seedance 2.5 提示词设计
 
 - 根据官方提示词指南区分新片参考、宫格、独立关键帧、严格首尾帧、源片编辑与延长；把任务意图、素材职责、输入锁定、正文和设置放到各自交接位置。
