@@ -270,7 +270,22 @@ test("a materialized synthetic P4 source resets to explicit P1/P2 fixture stages
     for (const name of specialistNames) await enableSpecialist(source, name);
     const readme = join(source, "README.md");
     await writeFile(readme, `${await readFile(readme, "utf8")}\n[平台](skills/${platform}/SKILL.md)\n[审核](skills/cineweave-review/SKILL.md)\n[参考作者](skill-sources/cineweave-reference/agents/openai.yaml)\n`);
-    assert.equal((await syncSkillExports({ sourceRoot: source })).filesUpdated, 531);
+    // Verify the exact paths and hashes, not just a total that can hide a swapped file.
+    const canonical = await snapshot(join(source, "skills", director));
+    assert.ok(Object.hasOwn(canonical, "references/optional/high-constraint-video-prompting.md"));
+    async function syncStage(names) {
+      const expected = Object.keys(canonical).length * names.length;
+      const synced = await syncSkillExports({ sourceRoot: source });
+      assert.equal(synced.childCount, names.length);
+      assert.equal(synced.filesChecked, expected);
+      assert.equal(synced.filesUpdated, expected);
+      for (const name of names) {
+        const entries = await snapshot(join(source, "skill-sources", name));
+        assert.deepEqual(Object.keys(entries).sort(), ["SKILL.md", "agents/openai.yaml"]);
+        assert.deepEqual(await snapshot(join(source, "skills", name)), { ...canonical, ...entries }, name);
+      }
+    }
+    await syncStage(specialistNames);
     const p4 = await validateRepository(source);
     assert.equal(p4.files, 714); assert.equal(p4.skills.length, 4);
     await resetFixtureStage(source);
@@ -278,7 +293,7 @@ test("a materialized synthetic P4 source resets to explicit P1/P2 fixture stages
     assert.equal(p1.files, 180); assert.deepEqual(p1.enabledSkills, [director]);
     await assert.rejects(lstat(join(source, "skill-sources")), { code: "ENOENT" });
     await enableSpecialist(source);
-    assert.equal((await syncSkillExports({ sourceRoot: source })).filesUpdated, 177);
+    await syncStage([platform]);
     assert.equal((await validateRepository(source)).files, 358);
   });
 });
