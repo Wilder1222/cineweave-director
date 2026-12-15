@@ -74,7 +74,7 @@ npm run test:bundle
 
 保存源码快照、原始请求与输入、完整输出、实际工具结果、澄清次数和可知的模型／用量；未知指标保持未知。按任务核对路由、交付完整性、连续性与硬约束、证据诚实性和修订范围，并给出原文依据；虚构证据、无声改变硬锁或冒称执行均为阻断问题。逐项报告失败与未运行项，不用静态检查、少量样例或自拟分数代替艺术质量和稳定成功率。
 
-当前证据保存到受跟踪的 `tests/evaluations/`；仅在 `.build` 的输出不能充当新 checkout 的可复核材料。保留解释当前结论的原稿和反例，已被取代的阶段报告由 Git 历史追溯。当前实际试跑见[项目审阅记录](tests/evaluations/project-review-2026-09-23.md#创作任务复核)。
+当前证据保存到受跟踪的 `tests/evaluations/`；仅在 `.build` 的输出不能充当新 checkout 的可复核材料。保留解释当前结论的原稿和反例，已被取代的阶段报告由 Git 历史追溯。当前实际试跑见项目审阅记录。
 
 ## 变更和发布
 
@@ -109,7 +109,7 @@ codex plugin marketplace add Wilder1222/cineweave-director --ref v3.3.0
 codex plugin add cineweave-director@cineweave-director
 ```
 
-完整短片、视觉开发与六视角评审的固定来源及取舍见[研究报告](tests/evaluations/aigc-creation-research-2026-09-14.md)，不随日常 Skill 加载。
+完整短片、视觉开发与六视角评审的固定来源及取舍见研究报告，不随日常 Skill 加载。
 
 ### 改编样例图卡
 

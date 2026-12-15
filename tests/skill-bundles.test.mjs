@@ -70,13 +70,6 @@ async function fixture(action) {
         !artifactRoots.some((root) => local === root || local.startsWith(`${root}/`));
     } });
     await writeFile(join(source, "repository-artifacts.json"), JSON.stringify({ format: "cineweave-repository-artifacts/v1", directories: {} }) + "\n");
-    // These two development documents navigate the omitted production archive.
-    // Keep their prose and all other links under validation in the fixture only.
-    for (const name of ["baby-family-short-video-topics.md", "pixar-family-animation-feasibility-2026-11-06.md"]) {
-      const path = join(source, "tests", "evaluations", name);
-      const text = await readFile(path, "utf8");
-      await writeFile(path, text.replace(/\[([^\]\n]+)\]\(baby-animation-production\/[^)\n]+\)/gu, "$1"));
-    }
     await resetFixtureStage(source);
     await action({ directory, source });
   } finally {

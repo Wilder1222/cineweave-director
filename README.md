@@ -21,7 +21,7 @@
 
 ## 开始创作
 
-当前发布版本为 `3.3.0`，包含统一入口、跨集项目与镜头回流、平台适配及 Studio 输入能力。当前源码继续整合色彩／妆容／动画画法、完整阶段图卡与 Seedance 2.5 提示词设计；各项文字与设计验证范围见[优化报告与14案首版](tests/evaluations/skill-optimization-2026-10-21/REPORT.md)和[Seedance 2.5 验证记录](tests/evaluations/seedance25-upgrade-2026-11-08.md)。源码更新不代表已有安装已重新加载，也不代表实际媒体或作者采纳通过。
+当前发布版本为 `3.3.0`，包含统一入口、跨集项目与镜头回流、平台适配及 Studio 输入能力。当前源码继续整合色彩／妆容／动画画法、完整阶段图卡与 Seedance 2.5 提示词设计；各项文字与设计验证范围见优化报告与14案首版和Seedance 2.5 验证记录。源码更新不代表已有安装已重新加载，也不代表实际媒体或作者采纳通过。
 
 要完整交付，可直接提出“开发一部短片并生成全套提示词”。[短片创作流程](skills/cineweave-director/references/optional/short-film-creation.md)统一叙事、视觉开发、导演摄影、配音和剪辑；[完整样例《图尽》](skills/cineweave-director/references/optional/adaptation-example.md)展示每项可复制稿，不用自行补齐被省略的镜头。
 
@@ -114,14 +114,6 @@ node skills/cineweave-director/scripts/check-change-impact.mjs impact.json
 
 ## 维护与验证
 
-Studio 黑色看板、项目入口与演员衣橱的正式源码、验证和部署回执见 [2026-11-09 站点实施记录](tests/evaluations/studio-momentum-release-2026-11-09.md)。
-
-项目内平级功能、选片式项目切换及重复关系栏修复见[项目页更新记录](tests/evaluations/studio-project-ui-release-2026-11-09.md)。
-
-项目功能精简、同页声音与演员柔焦展台/流光标签见[项目与演员更新记录](tests/evaluations/studio-project-actors-release-2026-11-09.md)。
-
-素材直接勾选、批量删除及回收站验收见[素材批量操作更新记录](tests/evaluations/studio-material-bulk-release-2026-11-09.md)。
-
 ```powershell
 npm run skills:sync
 npm run skills:sync:check
@@ -133,16 +125,16 @@ npm run validate:bundle
 npm run test:bundle
 ```
 
-修改 schema 或规范示例后先执行 `npm run contracts:index`。校验同时覆盖本地章节链接和隔离包内工具。开发评测留在 `tests/evaluations/`，不随 Skill 分发。跨集项目与镜头回流的范围、合成案例和验收边界见[本次工程记录](tests/evaluations/jimeng-workflow-release-2026-11-06.md)。
+修改 schema 或规范示例后先执行 `npm run contracts:index`。校验同时覆盖本地章节链接和隔离包内工具。开发评测留在 `tests/evaluations/`，不随 Skill 分发。跨集项目与镜头回流的范围、合成案例和验收边界见本次工程记录。
 
-多 Skill 的目标边界、共享契约与编排验证见[拆分和编排计划](tests/evaluations/cineweave-skill-split-orchestration-plan-2026-10-12.md)，实际启用与逐阶段审阅见[执行记录](tests/evaluations/cineweave-split-execution-2026-10-12.md)。当前目录已启用导演、平台适配、参考分析与评审修复；以 `skill-catalog.json` 的启用集合为准。
+多 Skill 的目标边界、共享契约与编排验证见拆分和编排计划，实际启用与逐阶段审阅见执行记录。当前目录已启用导演、平台适配、参考分析与评审修复；以 `skill-catalog.json` 的启用集合为准。
 
-本轮项目审阅、最佳实践取舍、实施计划和实际验证见[2026-09-23 改进记录](tests/evaluations/project-review-2026-09-23.md)。
+本轮项目审阅、最佳实践取舍、实施计划和实际验证见2026-09-23 改进记录。
 
-电影摄影、画风画质、引擎与真人表演的新增来源、实施落点和文字试跑见[2026-10-10 专业制作调研](tests/evaluations/professional-craft-research-2026-10-10.md)。实际媒体质量须依据生成或拍摄结果另行验收。
+电影摄影、画风画质、引擎与真人表演的新增来源、实施落点和文字试跑见2026-10-10 专业制作调研。实际媒体质量须依据生成或拍摄结果另行验收。
 
-[专业导演优化计划](tests/evaluations/director-methods-optimization-plan-2026-10-10.md)的分阶段实施见[2026-10-11 执行记录](tests/evaluations/director-optimization-2026-10-11.md)。时间契约检查区分本地有效与精确上游覆盖；完整覆盖缺证据时查看 `unverified`。导演方法与复制稿的关系可参照[同场覆盖对照](skills/cineweave-director/references/optional/shot-design-workbench.md#同一场次的覆盖对照)。
+专业导演优化计划的分阶段实施见2026-10-11 执行记录。时间契约检查区分本地有效与精确上游覆盖；完整覆盖缺证据时查看 `unverified`。导演方法与复制稿的关系可参照[同场覆盖对照](skills/cineweave-director/references/optional/shot-design-workbench.md#同一场次的覆盖对照)。
 
-[Higgsfield 对标重构计划](tests/evaluations/higgsfield-skills-refactor-plan-2026-10-11.md)与[分阶段执行记录](tests/evaluations/higgsfield-refactor-execution-2026-10-12.md)记录精确上下文、平台复制稿、镜头程序和变更传播的新增检查。调用方注册表和能力档案仍是声明来源，结构与哈希一致不证明实际权利、当前服务支持或媒体质量。
+Higgsfield 对标重构计划与分阶段执行记录记录精确上下文、平台复制稿、镜头程序和变更传播的新增检查。调用方注册表和能力档案仍是声明来源，结构与哈希一致不证明实际权利、当前服务支持或媒体质量。
 
 维护约定与来源见[贡献指南](CONTRIBUTING.md)，安全说明见 [SECURITY.md](SECURITY.md)，许可证为 [MIT](LICENSE)。

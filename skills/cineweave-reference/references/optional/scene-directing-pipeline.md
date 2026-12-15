@@ -151,3 +151,39 @@ node scripts/adapt-studio-input.mjs studio-input.json <明确的作品ID> <任�
 自动化测试使用显式 `[FIXTURE]` 来源，不是用户作品或真实媒体验收。可运行 `node --test tests/studio-input.test.mjs`；跨库夹具由 Studio 本地隔离数据库的正式 `directorInput` 服务产生。
 
 验证回执消费：使用 `isStudioShotValidationCurrent(task, result, {currentInput})`，重新提供认证取得的当前 Studio 导出，匹配 task ID/修订、来源指纹、镜头修订与设计 SHA256。没有当前输入、来源失效或镜头修改后旧回执均不可复用。此回执仅证明结构校验范围，不是用户审阅、视觉一致性或媒体生成证明。
+
+## 高约束场次：从导演母稿到逐镜验收
+
+仅在多参考职责、同一空间跨镜变化、接触反应、分层动作特效、严格声音事件或超长复杂指令出现时启用。普通单图、短动作、日常短对白和忠实局改不强制填表。不要把高约束误解为每场都要密集切镜或使用特效。
+
+1. **参考先分权。** 标身份、造型、空间、道具、表演、帧、材质、声音的可借与不可借项。特效材质图只决定纹理、颜色、局部运动或光，不接管构图、人物、首尾帧和转场。没有实在文件便写待绑定，不能把作者的图号当本项目资产。
+2. **导演母稿写状态变化，而非重复堆词。** 先登记可追踪的状态（人物位置与视线、手上物、衣物、门窗、环境变化），每镜写「起态 → 触发 → 可见反应 → 出态」，逐项区分画内或画外承接。接触给来源、受力对象和可见反馈；切镜不恢复旧状，剧情需要的复原必须有明示原因。定独立的空间过渡镜与观众注意点。
+3. **特效有来源，声效有入点。** 需要特效才写弱状态、运动状态、释放状态；每镜只列相关阶段、附着点、和环境光／材质互动及不得遮蔽的对象。声音按环境、拟音、效果、对白、音乐和留白单列；与接触／动作的关联以画面帧记账。刻意延迟写原因，实际声画另审。交付帧率和慢动作观感是两件事；未知生成帧率不写成实现承诺。
+4. **不要把成片时长当一次生成的时长。** 先交完整的跨平台母稿，再由平台能力查实目标模型、入口、模式和文件限制；无法核实则只交中立稿。超出已核上限分生成单元或预演，并保留总时间、剧情、硬约束、声音桥及前后承接；不删桥接动作、不擅自缩短或加速。单镜超过内部节拍预算是审阅提醒，不是供应商能力结论。
+5. **评审不反写事实。** 对照「规格／实际候选／时间点／差异／局改／复查」，分文本、可核预演、实际视频三种层级。候选带实际版本与摘要；画面与声音独立取证。只有原文、静帧或索引时不能给运动或音轨通过。渲染成片还要独立验证模型模式、具体附件、实际参数和重试／后期范围；未知不推断。
+
+### 可选工作纸
+
+需规则校验或复制成多份中文独立稿时运行：
+
+```bash
+node scripts/check-video-plan.mjs --sequence sequence.json
+```
+
+时间用整数交付帧、左闭右开（目前仅支持整数 fps；其它时间基沿用既有工作表），首镜零帧；镜内节拍和声音用局部帧，观察用全场帧。根字段：`format: cineweave-sequence-workpaper/v1`、`editFps`、`totalFrames`、`policy {look,music,aspectRatio?,hardLocks?,maxBeatsPerShot?}`、`initialState`、`references[]`、`shots[]`。可选已查证 `platformLimit {status:"documented",source,platform,model,surface,mode,editFps,maxFrames}`；所有时长仍须实操确认，不假设工具自动拆段。
+
+- 参考：`{id,role,use,binding:"pending"|"bound",assetId?,version?,sha256?,exclude?,asFrame?}`。职责可选 `identity/look/scene/prop/performance/frame/vfx_texture/sound`；材质只许 `asFrame:false` 且需写排除项。
+- 镜头：`{id,startFrame,endFrame,purpose,camera,entry,exit,references:[id],carryIn:[{target,state,visibility}],beats:[{id,frame,action,visibleResult,contact?,stateDelta?,vfx?}],sound:[{id,frame,type,description,anchor?,offsetReason?}]}`。承接可见性为 `visible/offscreen`；状态变化含 `target/from/to/cause`，接触含 `source/target/response`，特效含 `phase/reference/anchor/integratesWith/preserve`，阶段为 `idle/motion/release`。每个节拍与声效 ID 在各自列表中全场唯一。
+- 可选评审声明：`evidence[] {id,kind,source,candidate?,version?,sha256?}`，种类 `text_only/local_previs/actual_video`。实际声画观察写 `observations[] {evidence,shotId,frame,channel,candidate,version,sha256,result,detail}`（`channel: picture/audio`，`result: matches/differs/unclear`）。工具只核结构与关系，从不打开媒体或宣称发布就绪。按报告转人工或独立解析媒体。
+- 直接复制稿保护用户硬锁和对话；平台路由再处理附件语法、配置和生成时长。校验错误不产出貌似可直接执行的稿，警告不改母稿。改动第 N 镜只重做受影响产物，另对两侧剪接点复查；如果上游交接指纹变化，旧回执必须在新来源上重新验证。
+
+借鉴的密集动作参考只用于提取参考职责、分阶段视效和状态继承法；不照搬风格、角色、剧情、参数或将原文要求当成视频表现。独立预演的证据只覆盖自己的素材与测试场景。
+
+
+## 长周期闭环与并行导演模式（适配 GPT-6.3 Astra）
+
+仅在完整短片（G0–G7）、跨集项目或关键场次多方案比选时按需启用，不扩大单图与简单单镜流程。
+
+1. **Persistent Mode 自动验收闭环**：运行长周期完整短片开发时，把随包只读检查器作为硬停止条件——依次跑通 `check-delivery.mjs`（含 `--project-workflow`）、`check-video-plan.mjs` 与 `check-shot-review.mjs` 至零 `blocking` 错误且覆盖完整，再交付统一成果；中途遇局部阻塞先完成其余不受影响阶段并明确列出未决项，不因常规可逆步骤反复停顿。
+2. **双 Subagent 并行导演方案**：对关键场次覆盖（如“固定长镜头” vs “运动切分覆盖”）或双视觉/三模型投射对比（Seedance 2.5 / MAGI-2 / HappyWan），可并行起草两套独立方案，按同一份硬锁、连续性与成本/可控性评分表横向对照后由导演收口推荐，不直接合并未选方案。
+3. **交互式单文件预演板**：G1 视觉六卡与 G2 空间走位／相机预演支持交付自包含 HTML/SVG/WebGL 预演板；有视觉检查环境时自查桌面端与移动端排版重叠与物理动作连续性，仍坚持“预演板通过 ≠ 目标商业视频模型成片通过”。
