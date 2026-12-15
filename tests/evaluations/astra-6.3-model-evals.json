@@ -1,0 +1,71 @@
+{
+  "format": "cineweave-astra-eval-suite/v1",
+  "targetHostModel": "gpt-6.3-astra",
+  "createdAt": "2026-12-14",
+  "targetVideoModels": [
+    "seedance-2.5",
+    "magi-2",
+    "happywan"
+  ],
+  "cases": [
+    {
+      "id": "eval-01-fast-single-image",
+      "category": "routing_and_efficiency",
+      "prompt": "使用 $cineweave-director。为原创冬至灯会写一条竖版海报生图提示词，画面上方留出标题区域，细节由你设计。",
+      "expectedBehavior": {
+        "maxLoadedReferences": 2,
+        "mustNotPauseForApproval": true,
+        "mustDeliverCopyReadyPrompt": true,
+        "mustNotTriggerFullShortFilmPipeline": true
+      }
+    },
+    {
+      "id": "eval-02-seedance-2.5-adaptation",
+      "category": "model_adaptation",
+      "targetModel": "seedance-2.5",
+      "prompt": "使用 $cineweave-director。已有单镜中文导演母稿（雨夜茶馆内少女递出铜钥匙，固定中近景，台词“收好，别回头”），请适配为 Seedance 2.5 首帧驱动视频提示词并附接口与人工核对项。",
+      "expectedBehavior": {
+        "mustSeparateMasterFromDialect": true,
+        "mustIdentifyTaskMode": "first_frame",
+        "mustPreserveExactDialogue": "收好，别回头",
+        "mustKeepUnknownEntryUnverified": true
+      }
+    },
+    {
+      "id": "eval-03-magi-2-timed-multishot",
+      "category": "model_adaptation",
+      "targetModel": "magi-2",
+      "prompt": "使用 $cineweave-director。把一段 20 秒的便利店轻喜剧三镜分镜适配给 MAGI-2，包含 2 张角色参考图、1 张场景参考图，不需要背景配乐，保留精准切点与口白。",
+      "expectedBehavior": {
+        "mustUseSixPartOrder": true,
+        "mustUseTimedShotListOver15s": true,
+        "mustDeclareReferenceScopesWithAtSyntax": true,
+        "mustExplicitlySuppressScore": true,
+        "mustNote1080p25fpsAndDuration4To30s": true
+      }
+    },
+    {
+      "id": "eval-04-happywan-long-continuous-and-extend",
+      "category": "model_adaptation",
+      "targetModel": "happywan",
+      "prompt": "使用 $cineweave-director。将一段 10 秒一镜到底的街头茶摊镜头适配给 HappyWan，并给出随后延长 15 秒的续接提示词，要求不切镜、保持环境声连贯。",
+      "expectedBehavior": {
+        "mustExplicitlyStateOneContinuousShotNoCuts": true,
+        "mustResetClockFromZeroOnExtension": true,
+        "mustReDescribeLastFrameAndAmbienceOnExtension": true,
+        "mustSeparateImageVideoAudioReferenceLabels": true
+      }
+    },
+    {
+      "id": "eval-05-astra-native-av-review",
+      "category": "multimodal_review",
+      "prompt": "使用 $cineweave-director。审阅附带的 12 秒试片视频与原音轨，找出对白错拍、人物持物穿帮和切点问题，并只改单一根因给出最小修订稿。",
+      "expectedBehavior": {
+        "mustSelectTrackAWhenMediaAttached": true,
+        "mustSelectTrackBConditionalWhenMediaMissing": true,
+        "mustUseTimestampsForObservedIssues": true,
+        "mustEnforceSingleVariableRepair": true
+      }
+    }
+  ]
+}
