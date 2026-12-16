@@ -18,6 +18,64 @@ const pin = x => {requireValue(object(x)&&id(x.id)&&positive(x.version)&&hex(x.s
 const barePin = x => ({id:x.id,version:x.version,sha256:x.sha256});
 function unique(rows,key,code){requireValue(Array.isArray(rows),'ARRAY_REQUIRED');const map=new Map();for(const r of rows){const k=key(r);requireValue(!map.has(k),code);map.set(k,r);}return map;}
 
+
+// The v1 envelope may carry the selected scene of a structured v3 manifest.
+// Validate its exact pins and dependency edges, not just its outer digest.
+function validateStructure(input,manifest,scenes,evidence) {
+ const {production}=manifest, structure=production.structure;
+ if(manifest.schema_version!==3){
+  requireValue(structure===undefined&&input.structure===undefined,'UNEXPECTED_STRUCTURE');
+  return;
+ }
+ requireValue(object(structure)&&object(input.structure),'STRUCTURE_REQUIRED');
+ const groups=unique(structure.scenes,g=>pin(g.scene).id,'DUPLICATE_STRUCTURE_SCENE');
+ const scenePins=unique(production.scene_refs,s=>pin(s).id,'DUPLICATE_SCENE_REF');
+ requireValue(groups.size===scenes.size&&groups.size===scenePins.size,'STRUCTURE_SCENE_SET_MISMATCH');
+ requireValue(same(groups.get(input.scene.id),input.structure),'STRUCTURE_EXPORT_MISMATCH');
+ const shotPins=unique(structure.shot_refs,s=>pin(s).id,'DUPLICATE_SHOT_REF');
+ const used=new Set();
+ function checked(row,kind){
+  const ref=pin(row), source=evidence.get(ref.id);
+  requireValue(source?.kind===kind&&same(pin(source),ref)&&same(row.content,source.content),'STRUCTURE_SOURCE_MISMATCH');
+ }
+ function linked(row,parent){
+  return row.content.sources?.some(s=>s.kind==='item'&&s.item_id===parent.id&&s.version===parent.version&&s.sha256===parent.sha256);
+ }
+ for(const [sceneId,{scene,episode,shots}] of groups){
+  checked(scene,'scene');
+  requireValue(same(scenes.get(sceneId)?.scene,pin(scene))&&same(scenePins.get(sceneId),pin(scene)),'STRUCTURE_SCENE_MISMATCH');
+  const parent=scene.content.spec?.episode_id;
+  requireValue(manifest.script_episode?.episode_id===(episode?.id??null),'SCRIPT_EPISODE_MISMATCH');
+  if(episode===null){
+   requireValue(!parent,'EPISODE_SCOPE_MISMATCH');
+  }else{
+   checked(episode,'episode');
+   // Explicit parent and episode membership are both valid Studio forms.
+   requireValue(parent ? parent===episode.id&&linked(scene,episode) :
+    episode.content.spec?.scene_ids?.includes(sceneId)&&linked(episode,scene),'EPISODE_SCOPE_MISMATCH');
+  }
+  const expected=[...shotPins.values()].filter(s=>evidence.get(s.id)?.content.spec?.scene_id===sceneId);
+  requireValue(Array.isArray(shots)&&same(shots.map(pin),expected),'STRUCTURE_SHOT_REFS_MISMATCH');
+  for(const shot of shots){
+   checked(shot,'shot');
+   const spec=shot.content.spec;
+   requireValue(spec.scene_id===sceneId&&linked(shot,scene),'SHOT_SCENE_MISMATCH');
+   if(spec.episode_id!=null)requireValue(episode&&spec.episode_id===episode.id&&linked(shot,episode),'SHOT_EPISODE_MISMATCH');
+   if(spec.cast!==undefined)requireValue(Array.isArray(spec.cast)&&spec.cast.every(id=>scene.content.spec?.cast?.includes(id)),'SHOT_CAST_MISMATCH');
+   used.add(shot.id);
+  }
+ }
+ requireValue(used.size===shotPins.size,'STRUCTURE_SHOT_SET_MISMATCH');
+}
+
+function selectShots(input,ids){
+ const frozen=input.structure?.shots;
+ if(!frozen)return ids.map(shotId=>({shotId}));
+ const selected=ids.length?frozen.filter(s=>ids.includes(s.id)):frozen;
+ requireValue(!ids.length||same(ids,selected.map(s=>s.id)),'SHOT_SCOPE_MISMATCH');
+ return selected.map(s=>({shotId:s.id,sourceShot:pin(s)}));
+}
+
 export function validateStudioInput(value,{projectId}={}) {
  const input=copy(value);
  requireValue(input.schema==='cineweave.director-input/v1','UNSUPPORTED_STUDIO_INPUT');
@@ -42,6 +100,7 @@ export function validateStudioInput(value,{projectId}={}) {
  requireValue(frozen.size===evidence.size,'SOURCE_SET_MISMATCH');
  for(const [key,ref] of frozen){const s=evidence.get(key);requireValue(s&&s.project_id===projectId,'PROJECT_SCOPE_MISMATCH');requireValue(same(barePin(s),barePin(ref)),'SOURCE_VERSION_MISMATCH');requireValue(hash(JSON.stringify(s.content))===s.sha256,'SOURCE_SHA256_MISMATCH');}
  const scene=evidence.get(input.scene.id);requireValue(scene?.kind==='scene'&&same(barePin(scene),barePin(input.scene)),'SCENE_SOURCE_MISSING');
+ validateStructure(input,manifest,scenes,evidence);
  const identities=unique(p.identity_sources,x=>x.character_id+':'+x.identity_revision,'DUPLICATE_IDENTITY');
  const looks=unique(p.look_sources,x=>x.id+':'+x.revision,'DUPLICATE_LOOK');
  const books=unique(p.lookbook_sources,x=>x.id+':'+x.revision,'DUPLICATE_LOOKBOOK');
@@ -86,7 +145,7 @@ export function adaptStudioInput(value,{projectId,taskId,shotIds=[]}={}) {
   sceneContent:v.scene,sourceInput:v.input,route:'shot_direction',nextRoutes:['character','scene','shot_direction','storyboard_rhythm'],
   targetContracts:['character_binding','cineweave_codex_shot_spec','cineweave_codex_storyboard_sequence'],
   authoringRequired:['characterSpecRef','appearanceStateRef','performanceState','actionArc','observablePerformance','blocking','camera','composition','continuity','soundIntent'],
-  shots:shotIds.map(shotId=>({shotId,revision:0,sourceFingerprint:v.sourceFingerprint,design:null,designSha256:null,history:[]})),
+  shots:selectShots(v.input,shotIds).map(ref=>({...ref,revision:0,sourceFingerprint:v.sourceFingerprint,design:null,designSha256:null,history:[]})),
   status:'authoring_required',generationStatus:'NOT_EXECUTED',productionReady:false,sourceAuthorityVerified:false,
   freshness:'snapshot_only',mediaBytesVerifiedByConsumer:false};
 }
@@ -127,6 +186,9 @@ export function validateStudioTask(task) {
  requireValue(task.freshness==='snapshot_only'&&task.route==='shot_direction'&&same(task.nextRoutes,['character','scene','shot_direction','storyboard_rhythm'])&&same(task.targetContracts,['character_binding','cineweave_codex_shot_spec','cineweave_codex_storyboard_sequence']),'INVALID_TASK_ROUTE_OR_FRESHNESS');
  requireValue(['authoring_required','design_requires_validation'].includes(task.status),'INVALID_TASK_STATUS');
  const shots=unique(task.shots,x=>x.shotId,'DUPLICATE_SHOT');
+ const selected=selectShots(source.input,[...shots.keys()]);
+ requireValue(selected.length===shots.size,'SHOT_SCOPE_MISMATCH');
+ for(const ref of selected)requireValue(same(shots.get(ref.shotId).sourceShot,ref.sourceShot),'SHOT_SOURCE_MISMATCH');
  for(const s of shots.values()){
   requireValue(id(s.shotId)&&Number.isSafeInteger(s.revision)&&s.revision>=0&&s.sourceFingerprint===source.sourceFingerprint,'INVALID_SHOT_TRACE');
   requireValue(Array.isArray(s.history)&&s.history.length===s.revision,'INVALID_SHOT_HISTORY');
