@@ -36,7 +36,17 @@ cards = []
 issues = []
 tables = []
 stats = []
-for f in sorted(a.folder.glob("*/*/status.json")):
+receipts = next(
+    (
+        paths
+        for pattern in ("status.json", "*/status.json", "*/*/status.json")
+        if (paths := sorted(a.folder.glob(pattern)))
+    ),
+    [],
+)
+if not receipts and not (a.catalog or a.timeline):
+    p.error("No shot status.json found. Use a version, shot or run directory.")
+for f in receipts:
     dr = f.parent
     st = read(f)
     lock = read(dr / "lock.json")
@@ -64,6 +74,20 @@ for f in sorted(a.folder.glob("*/*/status.json")):
             tag = f'<img src="{url(src)}" alt="帧 {num}">' if ext == "png" else ""
             gallery.append(f'<a href="{url(src)}">{tag}第 {num} 帧 · {ext.upper()}</a>')
         checks = f'<p>GLB 三角面 {lock["total_glb_triangles"]:,} · 待目审　{link(dr / "review.json", "检查记录")}</p><div class="gallery">{"".join(gallery)}</div>'
+
+        if "fx" in qa:
+            fx = qa["fx"]
+            layers = "、".join(
+                f"{e(l['id'])} ({e(l['type'])} × {e(l['files'])})" for l in fx["layers"]
+            )
+            events = " · ".join(
+                f"{e(v['id'])} {e(v['at'])}–{e(v['last'])}" for v in fx["events"]
+            )
+            checks += (
+                f"<p>布局实例 {e(fx['instances'])} · 特效缓存 {layers or '无'}</p>"
+            )
+            if events:
+                checks += f"<p>设计时点　{events}</p>"
 
     file = dr / "frames" / f"{c['start']:06d}.png"
     visual = '<div class="exr">EXR</div>' if c.get("format") == "OPEN_EXR" else ""

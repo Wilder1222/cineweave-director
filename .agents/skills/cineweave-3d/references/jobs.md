@@ -1,6 +1,6 @@
 # 本地三维作业
 
-工作目录为项目根。需 Python 3.11+ 和 Pillow，Blender 4.5 LTS 或兼容版；多帧 PNG 合片或检查视频需 FFmpeg、ffprobe。多版本显式指定，脚本依赖本目录与五个同级 Skill。路径按实际安装调整。先用合成弯曲件验证，不需要云账号。
+工作目录为项目根。需 Python 3.11+ 和 Pillow，Blender 4.5 LTS 或兼容版；多帧 PNG 合片或检查视频需 FFmpeg、ffprobe。多版本显式指定，脚本依赖本目录与八个同级 Skill。路径按实际安装调整。先用合成弯曲件验证，不需要云账号。
 
 ```powershell
 $env:CW_BLENDER='C:\Program Files\Blender Foundation\Blender 4.5\blender.exe'
@@ -43,3 +43,7 @@ python -X utf8 $cw tripo views refs --record .cw3d/views.json --out .cw3d/new-mo
 - review_frames 选择帧区间内的关键帧号，自动并入首、中、尾帧。review.json 留存各资产的检查值与警告，包含导入时未变换的局部几何统计和零帧世界包围盒。单层 EXR 提供文件链接，用线性图像查看器审阅。
 - GLB 动作按原时间导入。全片绝对帧与本地片段错位时，先在工作件用 NLA 对齐时间。全帧同图警告应区分有意静帧与动作失效。
 - 旧作业指纹包含工具代码。升级后另用 v002 等新版本，保留旧工程，禁止删除锁文件来绕开检查。
+
+## 可选特效与程序化布局
+
+[整镜示例](../../cineweave-fx/assets/shot.json) 同时给出 [fx.cues 时点](../../cineweave-fx/SKILL.md) 与 [fx.layouts 布局](../../cineweave-procedural/SKILL.md)。fx.preroll 为预热帧数。需要体积或动态网格时按 [fx.caches 交接](../../cineweave-houdini/references/transfer.md) 登记，沿用现有 cast 或底场与 G5 帧段。布局实例、缓存网格不计入源 GLB 三角面预算。审片页显示设计时点、缓存层、布局数量和复核帧。三维脚本更新后请保留旧工具和旧镜头，另用新版本。

@@ -14,3 +14,5 @@ description: "在 Blender 中处理 CineWeave 机甲、车辆、道具与角色�
 - 输出可编辑工程和关键角度实渲，记录误差与下一处修复。传输时完整保留 scene.blend 同层资产文件。
 
 按 [审阅方法](../cineweave-3d/references/review.md) 比较正侧与斜视。预算明确时设置 max_glb_triangles，复核实际细分结果和显存。
+
+在底场引用外部文件前，把已烘焙的 ABC 与 VDB 独立列入 fx.caches。布局用 fx.layouts，锁定机位后检查实例与特效是否超框。见 [缓存交接](../cineweave-houdini/references/transfer.md)。

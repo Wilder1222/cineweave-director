@@ -139,6 +139,7 @@ def run(a):
         "rights",
         "max_glb_triangles",
         "review_frames",
+        "fx",
     }
     if set(cfg) - allowed:
         raise ValueError("Unknown keys: " + str(set(cfg) - allowed))
@@ -267,6 +268,36 @@ def run(a):
             raise ValueError("GLB budget requires triangle meshes")
         if lock["total_glb_triangles"] > cfg["max_glb_triangles"]:
             raise ValueError("GLB triangle budget exceeded")
+    if "fx" in cfg:
+
+        def load_tool(skill, filename):
+            path = script(skill, filename)
+            lock["tools"][filename] = sha(path)
+            spec = importlib.util.spec_from_file_location("cw_" + skill, path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+
+        plan = load_tool("fx", "cues.py").compile_cues(cfg)
+        samples = [*samples, *plan["checks"]]
+        layout = load_tool("procedural", "layout.py").layout
+        bridge = load_tool("houdini", "bridge.py")
+        layouts = [layout(x) for x in cfg["fx"].get("layouts", [])]
+        if len({x["id"].lower() for x in layouts}) != len(layouts):
+            raise ValueError("duplicate layout")
+        for item in layouts:
+            if not any(
+                c["id"] == item["source"]
+                and c["type"] == "static"
+                and not c.get("location")
+                for c in cfg.get("cast", [])
+            ):
+                raise ValueError("layout requires a static cast source at origin")
+        lock["fx"] = {
+            "plan": plan,
+            "layouts": layouts,
+            "caches": bridge.caches(cfg, base, ident, sha),
+        }
     dest = a.out.resolve() / key
     if a.out.resolve() not in dest.resolve().parents:
         raise ValueError("Output escapes root")
@@ -313,6 +344,8 @@ def run(a):
             n + suffix for n, _, _ in jobs for suffix in (".blend", ".audit.json")
         ] + ["scene.blend"]
         staged = dest / "staged.json"
+        if "fx" in lock:
+            bridge.localize(lock["fx"]["caches"], base, dest, sha, staged.exists())
         if staged.exists():
             if read(staged) != {x: sha(dest / x) for x in outputs}:
                 raise ValueError("staged blend changed; make a new version")
@@ -373,6 +406,18 @@ def run(a):
             "rights": "unverified",
             "assets": {},
         }
+        if "fx" in lock:
+            fx = lock["fx"]
+            qa["fx"] = {
+                "events": fx["plan"]["events"],
+                "layers": [
+                    {"id": c["id"], "type": c["type"], "files": len(c["files"])}
+                    for c in fx["caches"]
+                ],
+                "instances": sum(len(l["instances"]) for l in fx["layouts"]),
+            }
+            if fx["plan"]["events"] and not fx["caches"]:
+                qa["warnings"].append("FX cues only: no simulation cache supplied")
         for name, _, _ in jobs:
             data = read(dest / (name + ".audit.json"))
             qa["assets"][name] = data
@@ -418,6 +463,9 @@ def run(a):
 
 if __name__ == "__main__":
     paths = {
+        "houdini": script("houdini", "bridge.py"),
+        "fx": script("fx", "cues.py"),
+        "procedural": script("procedural", "layout.py"),
         "board": HERE / "board.py",
         "timeline": HERE / "timeline.py",
         "catalog": script("asset-library", "catalog.py"),
@@ -430,7 +478,7 @@ if __name__ == "__main__":
             )
         )
     parser = argparse.ArgumentParser(
-        description="Run a locked 3D shot. Also: cw.py {catalog,timeline,tripo,board} --help"
+        description="Run a locked 3D shot. Also: cw.py {catalog,timeline,tripo,board,houdini,fx,procedural} --help"
     )
     parser.add_argument("job", type=Path)
     parser.add_argument("--out", type=Path, default=Path(".cw3d"))

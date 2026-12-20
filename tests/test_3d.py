@@ -60,6 +60,165 @@ class Pipeline(unittest.TestCase):
         self.assertIn("review_frames", self.cli("job.json", "--plan", code=1))
         self.assertFalse((self.root / ".cw3d").exists())
 
+    def test_fx_and_layout(self):
+        spec = read(SKILL.parent / "cineweave-fx/assets/shot.json")
+        self.write("fx.json", spec)
+        plan = json.loads(self.cli("fx", "fx.json"))
+        self.assertEqual(plan["simulation_start"], -3)
+        self.assertEqual(plan["events"][0]["last"], 7)
+        self.assertIn(8, plan["checks"])
+        spec["fx"]["cues"][0]["duration"] = 14
+        self.write("fx.json", spec)
+        self.assertIn("outside shot", self.cli("fx", "fx.json", code=1))
+        sample = SKILL.parent / "cineweave-procedural/assets/path.json"
+        result = self.cli("procedural", sample)
+        self.assertEqual(result, self.cli("procedural", sample))
+        pts = json.loads(result)["instances"]
+        self.assertEqual(len(pts), 8)
+        self.assertEqual(pts[4]["location"], [4, 0, 0])
+        self.assertAlmostEqual(pts[4]["yaw"], 1.57079633)
+        self.write("bad.json", read(sample) | {"spacing": 0})
+        self.assertIn("spacing", self.cli("procedural", "bad.json", code=1))
+
+    def test_houdini_plan(self):
+        self.assertEqual(
+            json.loads(self.cli("houdini", "doctor"))["license"], "not_checked"
+        )
+        (self.root / "test.hip").touch()
+        layer = {"id": "Fog", "file": "export/mist.####.vdb", "up": "Y"}
+        self.job(fx={"caches": [layer]})
+        plan = json.loads(
+            self.cli(
+                "houdini",
+                "vdb",
+                "job.json",
+                "--hip",
+                "test.hip",
+                "--layer",
+                "Fog",
+                "--sop",
+                "/obj/fog/OUT",
+            )
+        )
+        self.assertFalse(plan["execute"])
+        self.assertFalse((self.root / "export").exists())
+        for name, issue in (
+            ("export/mist.####.vdb", "missing"),
+            ("../mist.####.vdb", "below job"),
+            ("mist.$F.vdb", "####.vdb"),
+        ):
+            self.job(fx={"caches": [layer | {"file": name}]})
+            self.assertIn(
+                issue,
+                self.cli("job.json", "--plan", "--blender", sys.executable, code=1),
+            )
+        (self.root / "bad.abc").write_bytes(b"not an archive")
+        self.job(fx={"caches": [{"id": "Foo", "file": "bad.abc"}]})
+        self.assertIn(
+            "invalid cache header",
+            self.cli("job.json", "--plan", "--blender", sys.executable, code=1),
+        )
+
+    @unittest.skipUnless(
+        os.environ.get("CW_BLENDER")
+        and shutil.which("ffmpeg")
+        and shutil.which("ffprobe"),
+        "requires Blender and FFmpeg",
+    )
+    def test_fx_roundtrip(self):
+        b = [
+            os.environ["CW_BLENDER"],
+            "-b",
+            "--factory-startup",
+            "-Y",
+            "--python-exit-code",
+            "1",
+        ]
+
+        def blender(*args):
+            run = subprocess.run(
+                [*b, *args], cwd=self.root, capture_output=True, check=False
+            )
+            self.assertEqual(run.returncode, 0, run.stdout[-900:] + run.stderr[-900:])
+
+        blender(
+            "-P", SKILL.parent / "cineweave-houdini/scripts/fixture.py", "--", "sample"
+        )
+        job = "sample/job.json"
+        cfg = read(self.root / job)
+        self.write(
+            job,
+            cfg
+            | {
+                "start": 7,
+                "end": 9,
+                "fx": cfg["fx"]
+                | {"cues": [{"id": "hit", "at": 8, "duration": 1, "kind": "rbd"}]},
+            },
+        )
+        self.cli(job)
+        folder = self.root / ".cw3d/FX_CHECK/v001"
+        report = read(folder / "review.json")
+        self.assertEqual(report["fx"]["instances"], 5)
+        self.assertEqual([c["files"] for c in report["fx"]["layers"]], [1, 3])
+        self.cli("board", ".cw3d", "--out", "board.html")
+        self.assertIn("Mist", (self.root / "board.html").read_text("utf8"))
+        self.cli("board", str(folder), "--out", "single.html")
+        self.assertIn("Mist", (self.root / "single.html").read_text("utf8"))
+        self.assertIn(
+            "No shot", self.cli("board", "sample", "--out", "empty.html", code=2)
+        )
+        copied = shutil.copytree(folder, self.root / "portable")
+        (folder / "fx/Chip/mesh.abc").write_bytes(b"bad")
+        self.assertIn("staged cache", self.cli(job, code=1))
+        (self.root / "sample/mist.0008.vdb").rename(self.root / "held.vdb")
+        self.assertIn("missing", self.cli(job, "--plan", code=1))
+        blender(
+            str(copied / "scene.blend"),
+            "--python-expr",
+            "import bpy as b, pathlib; paths=list(b.utils.blend_paths(absolute=True,packed=False)); root=pathlib.Path(b.data.filepath).parent; assert len(paths)>=3 and all(pathlib.Path(p).resolve().is_relative_to(root) and pathlib.Path(p).is_file() for p in paths),paths",
+        )
+        blender(
+            "--python-expr",
+            "import openvdb as v;g=v.FloatGrid();g.name='other';g.fill((0,0,0),(2,2,2),1);v.write('sample/mist.0008.vdb',grids=[g])",
+        )
+        self.assertIn(
+            "FloatGrid density", self.cli(job, "--stage", "--out", "wrong-grid", code=1)
+        )
+
+    @unittest.skipUnless(os.environ.get("CW_BLENDER"), "requires Blender")
+    def test_factory_scene_dependencies(self):
+        Image.new("RGB", (4, 4)).save(self.root / "missing.png")
+        subprocess.run(
+            [
+                os.environ["CW_BLENDER"],
+                "-b",
+                "--factory-startup",
+                "-Y",
+                "--python-exit-code",
+                "1",
+                "--python-expr",
+                (
+                    "import bpy as b, os; b.ops.wm.save_as_mainfile(filepath=os.path.abspath('clean.blend')); "
+                    "im=b.data.images.load(os.path.abspath('missing.png')); im.use_fake_user=True; "
+                    "b.ops.wm.save_as_mainfile(filepath=os.path.abspath('linked.blend'))"
+                ),
+            ],
+            cwd=self.root,
+            capture_output=True,
+            check=True,
+        )
+        (self.root / "missing.png").unlink()
+        self.job(scene="clean.blend", cast=[], max_glb_triangles=1)
+        cfg = read(self.root / "job.json")
+        del cfg["max_glb_triangles"]
+        self.write("job.json", cfg)
+        self.cli("job.json", "--stage")
+        self.write("job.json", cfg | {"scene": "linked.blend", "version": "v002"})
+        self.assertIn(
+            "Pack or localize dependencies", self.cli("job.json", "--stage", code=1)
+        )
+
     def test_catalog(self):
         src = (SKILL / "assets/Probe.glb").read_bytes()
         for f in ("model.glb", "copy.glb"):
