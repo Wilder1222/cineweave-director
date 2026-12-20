@@ -38,3 +38,7 @@ npm run test:bundle
 - **不破坏兼容基线**：保持 12 条机器路由、52 个根契约与既有只读 CLI（`check-delivery.mjs`、`check-video-plan.mjs`、`check-shot-review.mjs`、`check-change-impact.mjs`）向后兼容。
 - **真实证据边界**：结构校验、哈希一致或规划通过不等于实际媒体或平台账号能力已验证；不得伪造生成回执、模型档位或媒体观察结果。
 - **简洁汇报**：汇报实际改动文件、实际执行并通过的命令结果，以及剩余未决项；不复述未运行命令。
+
+## 可选三维工作流
+
+六个仓库级三维 Skill 以 `.agents/skills/cineweave-*/` 为源，独立于导演插件与三个派生 Skill。文件白名单在 `scripts/validate-repository.mjs` 的 LOCAL_3D_FILES。工作站构建用 `node scripts/build-3d.mjs`。运行 `python -X utf8 tests/test_3d.py`，设置 CW_BLENDER 并安装 Pillow、FFmpeg 后同时验证渲染。不可提交本机凭据、影片素材、任务回执或生产输出。

@@ -1,0 +1,4 @@
+interface:
+  display_name: "CineWeave · 三维制片"
+  short_description: "串联分镜表、三维资产、Blender 镜头与工作站交付检查"
+  default_prompt: "使用 $cineweave-3d 从现有分镜和三维资产检查预演缺口，再准备可复跑的镜头。"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "CineWeave · Blender 建景"
+  short_description: "将三维模型整理为独立资产，按指定版本组装可复用的镜头"
+  default_prompt: "使用 $cineweave-blender 把现有 GLB 转换为可检查的 Blender 资产并建立镜头。"
