@@ -41,4 +41,4 @@ npm run test:bundle
 
 ## 可选三维工作流
 
-六个仓库级三维 Skill 以 `.agents/skills/cineweave-*/` 为源，独立于导演插件与三个派生 Skill。文件白名单在 `scripts/validate-repository.mjs` 的 LOCAL_3D_FILES。工作站构建用 `node scripts/build-3d.mjs`。运行 `python -X utf8 tests/test_3d.py`，设置 CW_BLENDER 并安装 Pillow、FFmpeg 后同时验证渲染。不可提交本机凭据、影片素材、任务回执或生产输出。
+九个仓库级三维 Skill 以 `.agents/skills/cineweave-*/` 为源，独立于导演插件与三个派生 Skill。文件白名单在 `scripts/validate-repository.mjs` 的 LOCAL_3D_FILES。工作站构建用 `node scripts/build-3d.mjs`。运行 `python -X utf8 tests/test_3d.py`，设置 CW_BLENDER 并安装 Pillow、FFmpeg 后同时验证渲染。不可提交本机凭据、影片素材、任务回执或生产输出。

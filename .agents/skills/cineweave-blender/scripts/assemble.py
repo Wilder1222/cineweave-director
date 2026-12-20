@@ -11,7 +11,9 @@ from mathutils import Vector
 if not b.app.background:
     raise RuntimeError("background use only")
 root = Path(sys.argv[sys.argv.index("--") + 1]).resolve()
-cfg = json.loads((root / "lock.json").read_text("utf8"))["config"]
+lock = json.loads((root / "lock.json").read_text("utf8"))
+cfg = lock["config"]
+fx = lock.get("fx", {})
 if not cfg.get("scene"):
     b.ops.wm.read_factory_settings(use_empty=True)
 s = b.context.scene
@@ -35,7 +37,14 @@ if has_outputs(
     getattr(s, "compositing_node_group", None) or getattr(s, "node_tree", None), set()
 ):
     raise ValueError("Isolate compositor File Output paths in a working copy first")
-deps = list(b.utils.blend_paths(absolute=True, packed=False))
+# Factory scenes reference the bundled Grease Pencil brush even without user libraries.
+brush_dir = b.utils.system_resource("DATAFILES", path="assets/brushes")
+brush = Path(brush_dir) / "essentials_brushes-gp_draw.blend" if brush_dir else None
+deps = [
+    p
+    for p in b.utils.blend_paths(absolute=True, packed=False)
+    if not (brush and brush.is_file() and Path(p) == brush)
+]
 if deps:
     raise ValueError("Pack or localize dependencies before staging: " + str(deps[:5]))
 for c in cfg.get("cast", []):
@@ -46,6 +55,24 @@ for c in cfg.get("cast", []):
         if "CW_Asset" not in src.collections:
             raise ValueError("No published collection")
         dst.collections = ["CW_Asset"]
+    layouts = [x for x in fx.get("layouts", []) if x["source"] == c["id"]]
+    if layouts:
+        from mathutils import Euler, Quaternion
+
+        base_rot = Euler(
+            [math.radians(v) for v in c.get("degrees", [0] * 3)]
+        ).to_quaternion()
+        for item in layouts:
+            for point in item["instances"]:
+                obj = b.data.objects.new(point["id"], None)
+                s.collection.objects.link(obj)
+                obj.instance_type = "COLLECTION"
+                obj.instance_collection = dst.collections[0]
+                obj.location = point["location"]
+                obj.rotation_mode = "QUATERNION"
+                obj.rotation_quaternion = Quaternion((0, 0, 1), point["yaw"]) @ base_rot
+                obj.scale = (point["scale"] * c.get("scale", 1),) * 3
+        continue
     obj = b.data.objects.new(c["id"], None)
     s.collection.objects.link(obj)
     obj.instance_type = "COLLECTION"
@@ -113,6 +140,59 @@ if cfg.get("camera"):
             marker.camera = None
 if not s.camera:
     raise ValueError("No active camera")
+for layer in fx.get("caches", []):
+    folder = root / "fx" / layer["id"]
+    if layer["type"] == "abc":
+        previous = set(b.data.objects)
+        result = b.ops.wm.alembic_import(
+            filepath=str(folder / "mesh.abc"),
+            relative_path=False,
+            set_frame_range=False,
+            as_background_job=False,
+            validate_meshes=True,
+            always_add_cache_reader=True,
+        )
+        new = set(b.data.objects) - previous
+        if (
+            "FINISHED" not in result
+            or not any(o.type == "MESH" for o in new)
+            or any(o.type not in {"MESH", "EMPTY"} for o in new)
+        ):
+            raise ValueError("expected geometry only in Alembic layer " + layer["id"])
+        for o in new:
+            o["cw_layer"] = layer["id"]
+    else:
+        import openvdb
+
+        for file in layer["files"]:
+            grids = openvdb.readAllGridMetadata(str(folder / file))
+            if not any(
+                g.name == "density" and isinstance(g, openvdb.FloatGrid) for g in grids
+            ):
+                raise ValueError("expected FloatGrid density in " + file)
+        vol = b.data.volumes.new(layer["id"])
+        vol.filepath = str(folder / f"density_{cfg['start']:06d}.vdb")
+        vol.is_sequence = True
+        vol.frame_start = cfg["start"]
+        vol.frame_duration = cfg["end"] - cfg["start"] + 1
+        vol.frame_offset = cfg["start"] - 1
+        vol.sequence_mode = "CLIP"
+        obj = b.data.objects.new(layer["id"], vol)
+        s.collection.objects.link(obj)
+        obj["cw_vdb"] = True
+        if layer["up"] == "Y":
+            obj.rotation_euler.x = math.pi / 2
+        mat = b.data.materials.new(layer["id"] + "_preview")
+        mat.use_nodes = True
+        tree = mat.node_tree
+        tree.nodes.clear()
+        output = tree.nodes.new("ShaderNodeOutputMaterial")
+        volume = tree.nodes.new("ShaderNodeVolumePrincipled")
+        volume.inputs["Density"].default_value = 1.0
+        volume.inputs["Density Attribute"].default_value = "density"
+        tree.links.new(volume.outputs["Volume"], output.inputs["Volume"])
+        vol.materials.append(mat)
+s.frame_set(cfg["start"])
 s.render.engine = "CYCLES"
 s.cycles.samples = cfg["samples"]
 s.cycles.use_denoising = True
@@ -127,7 +207,7 @@ out = root / "scene.blend"
 if out.exists():
     raise FileExistsError(out)
 b.ops.wm.save_as_mainfile(filepath=str(out), compress=True, relative_remap=True)
-if cfg.get("cast"):
+if cfg.get("cast") or fx.get("caches"):
     b.ops.file.make_paths_relative()
     b.ops.wm.save_as_mainfile(filepath=str(out), compress=True)
 print("CW_SCENE", s.camera.name, s.render.engine, len(s.objects), flush=True)

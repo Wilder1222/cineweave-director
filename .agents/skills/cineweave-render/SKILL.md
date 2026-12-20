@@ -13,3 +13,5 @@ description: "为 CineWeave 的 Blender 工程执行 CPU 或 A4500 OptiX 试帧�
 4. 单机直接用序列。确有多机时再考虑 [Flamenco](https://flamenco.blender.org/usage/shared-storage/)，先验证各机相对路径、版本、缓存和渲染设备。统一入口不负责农场调度。
 
 用 review_frames 指定触地、撞击或焦点转换的帧。按照 [审阅方法](../cineweave-3d/references/review.md) 读取警告并完成视觉复测。
+
+渲染时逐帧检查体积读取。区分缺少模拟输入、缓存版本变化和渲染文件损坏。审片时对照特效时点、缓存和画面，确认真实触发与动作接触一致。见 [缓存交接](../cineweave-houdini/references/transfer.md)。

@@ -66,6 +66,18 @@ for idx in range(cfg["start"], cfg["end"] + 1):
         except (TypeError, AttributeError, KeyError, ValueError):
             pass
     s.frame_set(idx)
+    for obj in s.objects:
+        if obj.type == "VOLUME" and obj.get("cw_vdb"):
+            vol = obj.evaluated_get(b.context.evaluated_depsgraph_get()).data
+            vol.grids.load()
+            if (
+                not vol.grids.is_loaded
+                or "density" not in vol.grids
+                or vol.grids.frame != idx
+            ):
+                raise ValueError(
+                    f"Volume frame {idx} invalid: {vol.grids.frame} {vol.grids.error_message}"
+                )
     temp = folder / ("pending-" + p.name)
     s.render.filepath = str(temp)
     temp.unlink(missing_ok=True)

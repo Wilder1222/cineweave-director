@@ -19,10 +19,12 @@
 
 本仓库还提供 [CineWeave 3D](.agents/skills/cineweave-3d/SKILL.md)。开发检出目录可用 `$cineweave-3d` 串联资产库、Tripo 离线计划、Humanoit 导入检查、Blender 镜头和序列帧审阅。它沿用导演工作簿的镜号和帧区间。常规导演插件仍只交付原有创作能力，不启动 Blender 或付费任务。
 
-1. 在检出目录运行 `node scripts/build-3d.mjs`，将 `.build/cineweave-3d/.agents/skills/` 内的六个同级目录复制到目标项目的 `.agents/skills/`。先核对已有同名目录。重新打开项目后通过 `$cineweave-3d` 进入。
+1. 在检出目录运行 `node scripts/build-3d.mjs`，将 `.build/cineweave-3d/.agents/skills/` 内的九个同级目录复制到目标项目的 `.agents/skills/`。先核对已有同名目录。重新打开项目后通过 `$cineweave-3d` 进入。
 2. 按 [本地作业说明](.agents/skills/cineweave-3d/references/jobs.md) 设置 Python 3.11+、Pillow、Blender 和 FFmpeg。运行 `python -X utf8 tests/test_3d.py`，配置 CW_BLENDER 后可执行真实渲染测试。
 3. 首次试跑使用自带合成测试件。`python -X utf8 .agents/skills/cineweave-3d/scripts/cw.py board .cw3d --out .cw3d/review.html` 生成离线审片页。输出仅供技术检查，作品选版需另做[视觉审阅](.agents/skills/cineweave-3d/references/review.md)。
 
+
+特效镜头通过 [时点表](.agents/skills/cineweave-fx/SKILL.md)、[路径布局](.agents/skills/cineweave-procedural/SKILL.md) 和 [Houdini 缓存交接](.agents/skills/cineweave-houdini/references/transfer.md) 接入同一作业。先按交接页运行 12 帧合成检查。读取已有缓存无需启动 Houdini。旧版工程保留原工具，升级后另建镜头版本。
 
 ## 阶段结果产物验收（完整短片）
 

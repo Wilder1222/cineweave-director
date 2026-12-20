@@ -1,0 +1,4 @@
+interface:
+  display_name: "CineWeave · 程序化布局"
+  short_description: "按路径间距和固定种子生成护栏、建筑及机械构件的实例布局"
+  default_prompt: "使用 $cineweave-procedural 沿场景路径生成可复现的实例布局。"

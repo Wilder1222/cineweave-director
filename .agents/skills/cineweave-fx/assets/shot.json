@@ -1,0 +1,11 @@
+{
+  "id":"FX_CHECK","version":"v001","start":1,"end":12,"fps":24,
+  "width":320,"height":180,"samples":3,"device":"CPU",
+  "cast":[{"id":"post","type":"static","file":"../../cineweave-3d/assets/Probe.glb","scale":0.45}],
+  "fx":{
+    "preroll":4,
+    "cues":[{"id":"touch","kind":"contact","at":2,"duration":6},
+            {"id":"burst","kind":"pyro","at":8,"duration":3}],
+    "layouts":[{"id":"Rail","source":"post","points":[[-1,0,0],[0,0,0],[1,0.5,0]],"spacing":0.5,"seed":2,"variation":0.1}]
+  }
+}
