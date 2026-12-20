@@ -10,3 +10,5 @@ studio-review/** -text whitespace=-blank-at-eol,-blank-at-eof
 *.gif binary
 *.mp4 binary
 *.mov binary
+
+*.glb binary

@@ -115,6 +115,7 @@ const DISTRIBUTION_BASE_FILES = [
 const SOURCE_TOP_LEVEL = new Set([
   ".agents",
   ".build",
+  ".cw3d",
   ".codex",
   ".codex-plugin",
   ".editorconfig",
@@ -140,13 +141,42 @@ const SOURCE_TOP_LEVEL = new Set([
   "studio-review",
   "tests",
 ]);
+// Local 3D execution is opt-in. Do not add these files to the read-only director plugin.
+export const LOCAL_3D_FILES = Object.freeze([
+  "skills/cineweave-3d/SKILL.md",
+  "skills/cineweave-3d/agents/openai.yaml",
+  "skills/cineweave-3d/assets/Probe.glb",
+  "skills/cineweave-3d/assets/probe.json",
+  "skills/cineweave-3d/references/design.md",
+  "skills/cineweave-3d/references/jobs.md",
+  "skills/cineweave-3d/references/review.md",
+  "skills/cineweave-3d/scripts/board.py",
+  "skills/cineweave-3d/scripts/cw.py",
+  "skills/cineweave-3d/scripts/timeline.py",
+  "skills/cineweave-asset-library/SKILL.md",
+  "skills/cineweave-asset-library/agents/openai.yaml",
+  "skills/cineweave-asset-library/scripts/catalog.py",
+  "skills/cineweave-blender/SKILL.md",
+  "skills/cineweave-blender/agents/openai.yaml",
+  "skills/cineweave-blender/scripts/assemble.py",
+  "skills/cineweave-humanoit/SKILL.md",
+  "skills/cineweave-humanoit/agents/openai.yaml",
+  "skills/cineweave-humanoit/scripts/check_glb.py",
+  "skills/cineweave-render/SKILL.md",
+  "skills/cineweave-render/agents/openai.yaml",
+  "skills/cineweave-render/scripts/frames.py",
+  "skills/cineweave-tripo/SKILL.md",
+  "skills/cineweave-tripo/agents/openai.yaml",
+  "skills/cineweave-tripo/scripts/plan.py"
+]);
 const EXPECTED_SOURCE_DIRECTORIES = new Map([
-  [".agents", ["plugins/marketplace.json"]],
+  [".agents", ["plugins/marketplace.json", ...LOCAL_3D_FILES]],
   [".codex-plugin", ["plugin.json"]],
   [".github", ["workflows/validate.yml"]],
   ["assets", ["cineweave-director-logo.png"]],
   ["scripts", [
     "check-stage-artifacts.mjs",
+    "build-3d.mjs",
     "build-plugin-bundle.mjs",
     "canonical-json.mjs",
     "contract-context.mjs",
@@ -163,6 +193,7 @@ const EXPECTED_SOURCE_DIRECTORIES = new Map([
   ]],
   ["tests", [
     "build-plugin-bundle.test.mjs",
+    "test_3d.py",
     "bundle-smoke.test.mjs",
     "canonical-json.test.mjs",
     "change-impact.test.mjs",
@@ -711,6 +742,7 @@ async function validateDevelopmentMarkdown(root) {
   // Frozen records retain their original links and bytes. Only explicitly
   // registered files are excluded; validateSourceStructure checks their tree.
   const files = ["AGENTS.md", "README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md",
+    ...LOCAL_3D_FILES.filter((p) => p.endsWith(".md")).map((p) => `.agents/${p}`),
     ...(await walkRegularFiles(root, "tests")).filter((value) => extname(value) === ".md" && !archivedFiles.has(value))];
   return validateMarkdownFiles(root, sortedUnique(files, "Development Markdown paths"));
 }

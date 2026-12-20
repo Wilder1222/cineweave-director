@@ -1,0 +1,23 @@
+{
+  "id": "PROBE",
+  "version": "v001",
+  "cast": [
+    {
+      "id": "test",
+      "file": "Probe.glb",
+      "type": "probe"
+    }
+  ],
+  "start": 0,
+  "end": 24,
+  "fps": 24,
+  "width": 216,
+  "height": 320,
+  "samples": 2,
+  "device": "CPU",
+  "review_frames": [
+    6,
+    18
+  ],
+  "max_glb_triangles": 5000
+}

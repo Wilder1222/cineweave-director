@@ -1,0 +1,4 @@
+interface:
+  display_name: "CineWeave · 资产库"
+  short_description: "按内容指纹盘点三维资产和来源，区分重复文件与可用版本"
+  default_prompt: "使用 $cineweave-asset-library 盘点本项目现有 GLB 和 Blender 工程并标出重复项。"
