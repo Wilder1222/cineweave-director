@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { canonicalize, parseJsonStrict, sha256Bytes } from "./canonical-json.mjs";
 import { validateDocument } from "./validate-output.mjs";
 import { validateMarkdownFiles } from "./markdown-links.mjs";
-import { loadSkillCatalog, validateSkillCatalog, createSkillExportPlan } from "./skill-catalog.mjs";
+import { PRODUCTION_FILES, loadSkillCatalog, validateSkillCatalog, createSkillExportPlan } from "./skill-catalog.mjs";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 export const repositoryRoot = dirname(scriptDirectory);
@@ -16,7 +16,7 @@ const SKILL_PREFIX = `skills/${SKILL_NAME}`;
 const PLUGIN_PATH = ".codex-plugin/plugin.json";
 const MARKETPLACE_PATH = ".agents/plugins/marketplace.json";
 const LICENSE_PATH = "LICENSE";
-const EXPECTED_VERSION = "3.3.0";
+const EXPECTED_VERSION = "3.4.0";
 const REPOSITORY_ARTIFACTS_PATH = "repository-artifacts.json";
 const REPOSITORY_ARTIFACTS_FORMAT = "cineweave-repository-artifacts/v1";
 // Development records never supply runtime files, contracts, or export roots.
@@ -141,56 +141,13 @@ const SOURCE_TOP_LEVEL = new Set([
   "studio-review",
   "tests",
 ]);
-// Local 3D execution is opt-in. Do not add these files to the read-only director plugin.
-export const LOCAL_3D_FILES = Object.freeze([
-  "skills/cineweave-3d/SKILL.md",
-  "skills/cineweave-3d/agents/openai.yaml",
-  "skills/cineweave-3d/assets/Probe.glb",
-  "skills/cineweave-3d/assets/probe.json",
-  "skills/cineweave-3d/references/design.md",
-  "skills/cineweave-3d/references/jobs.md",
-  "skills/cineweave-3d/references/review.md",
-  "skills/cineweave-3d/scripts/board.py",
-  "skills/cineweave-3d/scripts/cw.py",
-  "skills/cineweave-3d/scripts/timeline.py",
-  "skills/cineweave-asset-library/SKILL.md",
-  "skills/cineweave-asset-library/agents/openai.yaml",
-  "skills/cineweave-asset-library/scripts/catalog.py",
-  "skills/cineweave-blender/SKILL.md",
-  "skills/cineweave-blender/agents/openai.yaml",
-  "skills/cineweave-blender/scripts/assemble.py",
-  "skills/cineweave-fx/SKILL.md",
-  "skills/cineweave-fx/agents/openai.yaml",
-  "skills/cineweave-fx/assets/shot.json",
-  "skills/cineweave-fx/scripts/cues.py",
-  "skills/cineweave-houdini/SKILL.md",
-  "skills/cineweave-houdini/agents/openai.yaml",
-  "skills/cineweave-houdini/references/transfer.md",
-  "skills/cineweave-houdini/scripts/bridge.py",
-  "skills/cineweave-houdini/scripts/export_vdb.py",
-  "skills/cineweave-houdini/scripts/fixture.py",
-  "skills/cineweave-procedural/SKILL.md",
-  "skills/cineweave-procedural/agents/openai.yaml",
-  "skills/cineweave-procedural/assets/path.json",
-  "skills/cineweave-procedural/scripts/layout.py",
-  "skills/cineweave-humanoit/SKILL.md",
-  "skills/cineweave-humanoit/agents/openai.yaml",
-  "skills/cineweave-humanoit/scripts/check_glb.py",
-  "skills/cineweave-render/SKILL.md",
-  "skills/cineweave-render/agents/openai.yaml",
-  "skills/cineweave-render/scripts/frames.py",
-  "skills/cineweave-tripo/SKILL.md",
-  "skills/cineweave-tripo/agents/openai.yaml",
-  "skills/cineweave-tripo/scripts/plan.py"
-]);
 const EXPECTED_SOURCE_DIRECTORIES = new Map([
-  [".agents", ["plugins/marketplace.json", ...LOCAL_3D_FILES]],
+  [".agents", ["plugins/marketplace.json"]],
   [".codex-plugin", ["plugin.json"]],
   [".github", ["workflows/validate.yml"]],
   ["assets", ["cineweave-director-logo.png"]],
   ["scripts", [
     "check-stage-artifacts.mjs",
-    "build-3d.mjs",
     "build-plugin-bundle.mjs",
     "canonical-json.mjs",
     "contract-context.mjs",
@@ -262,7 +219,7 @@ const EXPECTED_SOURCE_DIRECTORIES = new Map([
   ]],
 ]);
 const EXPECTED_REPOSITORY = "https://github.com/Wilder1222/cineweave-director";
-const TEXT_EXTENSIONS = new Set([".json", ".md", ".yaml", ".yml", ".mjs"]);
+const TEXT_EXTENSIONS = new Set([".json", ".md", ".yaml", ".yml", ".mjs", ".py"]);
 const FORBIDDEN_DISTRIBUTION_PATTERNS = [
   [/packages\/cineweave-runtime/iu, "legacy runtime package reference"],
   [/packages\/cineweave-world-os/iu, "legacy World OS package reference"],
@@ -479,7 +436,7 @@ async function createCanonicalInventory(root = repositoryRoot) {
   assert(Array.isArray(index.contracts), "contract index must contain contracts[]");
   assert(Array.isArray(index.supportSchemas), "contract index must contain supportSchemas[]");
 
-  const files = [...DISTRIBUTION_BASE_FILES];
+  const files = [...DISTRIBUTION_BASE_FILES, ...PRODUCTION_FILES.map((p) => `${SKILL_PREFIX}/${p}`)];
   for (const [position, entry] of lifecycle.references.entries()) {
     assert(entry && typeof entry === "object" && !Array.isArray(entry), `Lifecycle entry ${position} must be an object`);
     const referencePath = normalizeManifestPath(entry.path, `Lifecycle entry ${position}`);
@@ -756,7 +713,6 @@ async function validateDevelopmentMarkdown(root) {
   // Frozen records retain their original links and bytes. Only explicitly
   // registered files are excluded; validateSourceStructure checks their tree.
   const files = ["AGENTS.md", "README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md",
-    ...LOCAL_3D_FILES.filter((p) => p.endsWith(".md")).map((p) => `.agents/${p}`),
     ...(await walkRegularFiles(root, "tests")).filter((value) => extname(value) === ".md" && !archivedFiles.has(value))];
   return validateMarkdownFiles(root, sortedUnique(files, "Development Markdown paths"));
 }

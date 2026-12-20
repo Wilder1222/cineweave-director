@@ -1,4 +1,4 @@
-"""Isolated project-skill checks. Set CW_BLENDER to also test the real renderer."""
+"""Director production checks. Set CW_BLENDER to Blender 5.3 for render tests."""
 
 import json
 import os
@@ -11,7 +11,9 @@ from pathlib import Path
 
 from PIL import Image
 
-SKILL = Path(__file__).resolve().parents[1] / ".agents/skills/cineweave-3d"
+SKILL = (
+    Path(__file__).resolve().parents[1] / "skills/cineweave-director/production/cineweave-3d"
+)
 CLI = SKILL / "scripts/cw.py"
 PROBE = SKILL / "assets/probe.json"
 

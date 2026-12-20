@@ -1,4 +1,0 @@
-interface:
-  display_name: "CineWeave · Houdini"
-  short_description: "检查 Houdini 环境、导出体积序列并向 Blender 交接缓存"
-  default_prompt: "使用 $cineweave-houdini 核查当前镜头的模拟缓存和帧段，再装配到 Blender。"

@@ -39,6 +39,6 @@ npm run test:bundle
 - **真实证据边界**：结构校验、哈希一致或规划通过不等于实际媒体或平台账号能力已验证；不得伪造生成回执、模型档位或媒体观察结果。
 - **简洁汇报**：汇报实际改动文件、实际执行并通过的命令结果，以及剩余未决项；不复述未运行命令。
 
-## 可选三维工作流
+## 三维制作
 
-九个仓库级三维 Skill 以 `.agents/skills/cineweave-*/` 为源，独立于导演插件与三个派生 Skill。文件白名单在 `scripts/validate-repository.mjs` 的 LOCAL_3D_FILES。工作站构建用 `node scripts/build-3d.mjs`。运行 `python -X utf8 tests/test_3d.py`，设置 CW_BLENDER 并安装 Pillow、FFmpeg 后同时验证渲染。不可提交本机凭据、影片素材、任务回执或生产输出。
+导演入口按需读取 skills/cineweave-director/production/。文件清单由 scripts/skill-catalog.mjs 的 PRODUCTION_FILES 管理，仅随导演分发。设置 CW_BLENDER 指向 Blender 5.3 后运行 `python -X utf8 tests/test_3d.py`。不得提交私有影片、凭据和作业输出。

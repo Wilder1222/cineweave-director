@@ -121,14 +121,14 @@ test("P1 sync is a zero-child no-op and plugin/leaf preserve the canonical profi
     assert.deepEqual(await snapshot(source), before);
     await assert.rejects(lstat(join(source, "skill-sources")), { code: "ENOENT" });
     const inventory = await createDistributionInventory(source);
-    assert.equal(inventory.files.length, 179);
+    assert.equal(inventory.files.length, 209);
     assert.equal(inventory.skills.length, 1);
-    assert.equal(inventory.skills[0].files.length, 177);
+    assert.equal(inventory.skills[0].files.length, 207);
     assert.ok(inventory.exports.every((entry) => entry.source === entry.destination));
     const plugin = await buildPluginBundle(undefined, { sourceRoot: source });
-    assert.equal(plugin.files, 179);
+    assert.equal(plugin.files, 209);
     const leaf = await buildPluginBundle(undefined, { sourceRoot: source, target: leafTarget(director) });
-    assert.equal(leaf.files, 178);
+    assert.equal(leaf.files, 208);
     assert.equal(leaf.bundle, join(source, ".build", `${director}-skill`));
     assert.equal(leaf.roots, 52); assert.equal(leaf.schemas, 56);
     assert.equal(leaf.examples, 52); assert.equal(leaf.references, 55);
@@ -154,7 +154,7 @@ test("synthetic P2 sync, full plugin and professional leaf share one canonical a
     assert.equal(synced.childCount, 1); assert.equal(synced.filesUpdated, 177);
     assert.equal((await syncSkillExports({ sourceRoot: source, check: true })).filesChecked, 177);
     const checked = await validateRepository(source);
-    assert.equal(checked.files, 356); assert.equal(checked.skills.length, 2);
+    assert.equal(checked.files, 386); assert.equal(checked.skills.length, 2);
     assert.equal(checked.skills.find((skill) => skill.name === platform).actualKinds.length, 1);
     const inventory = await createDistributionInventory(source);
     const child = inventory.skills.find((skill) => skill.name === platform);
@@ -162,7 +162,7 @@ test("synthetic P2 sync, full plugin and professional leaf share one canonical a
     assert.equal(child.exports.find((entry) => entry.destination.endsWith("/contracts.json")).source, `skills/${director}/contracts.json`);
     const plugin = await buildPluginBundle(undefined, { sourceRoot: source });
     const leaf = await buildPluginBundle(undefined, { sourceRoot: source, target: leafTarget(platform) });
-    assert.equal(plugin.files, 356); assert.equal(plugin.totals.roots, 104);
+    assert.equal(plugin.files, 386); assert.equal(plugin.totals.roots, 104);
     assert.equal(leaf.files, 178); assert.equal(leaf.skills[0].name, platform);
     assert.equal(leaf.skills[0].roots, 52);
     assert.ok((await readFile(join(leaf.bundle, "SKILL.md"))).equals(await readFile(join(author, "SKILL.md"))));
@@ -265,14 +265,14 @@ test("a materialized synthetic P4 source resets to explicit P1/P2 fixture stages
     await writeFile(readme, `${await readFile(readme, "utf8")}\n[平台](skills/${platform}/SKILL.md)\n[审核](skills/cineweave-review/SKILL.md)\n[参考作者](skill-sources/cineweave-reference/agents/openai.yaml)\n`);
     assert.equal((await syncSkillExports({ sourceRoot: source })).filesUpdated, 531);
     const p4 = await validateRepository(source);
-    assert.equal(p4.files, 710); assert.equal(p4.skills.length, 4);
+    assert.equal(p4.files, 740); assert.equal(p4.skills.length, 4);
     await resetFixtureStage(source);
     const p1 = await validateRepository(source);
-    assert.equal(p1.files, 179); assert.deepEqual(p1.enabledSkills, [director]);
+    assert.equal(p1.files, 209); assert.deepEqual(p1.enabledSkills, [director]);
     await assert.rejects(lstat(join(source, "skill-sources")), { code: "ENOENT" });
     await enableSpecialist(source);
     assert.equal((await syncSkillExports({ sourceRoot: source })).filesUpdated, 177);
-    assert.equal((await validateRepository(source)).files, 356);
+    assert.equal((await validateRepository(source)).files, 386);
   });
 });
 
