@@ -141,6 +141,8 @@ node scripts/adapt-studio-input.mjs studio-input.json <明确的作品ID> <任�
 
 这里的路径相对于当前 Skill 目录。仓库开发入口为 `skills/cineweave-director/scripts/adapt-studio-input.mjs`。作品 ID 必须来自当前任务上下文，不从包内自动推断授权。不访问网络、不读 Cookie、不执行模型，不向 Studio 写入。
 
+结构化交接（manifest 版本 3）保留 `structure`。省略镜头 ID 时，按冻结的场次内顺序导入全部镜头；只调整一镜时可传入该镜的 Studio ID。显式子集须保持原顺序，不以镜号、名称或其他场次的 ID 替换。每镜的 `sourceShot` 固定 ID、版本和摘要；正文、动作和时长从 `sourceInput.structure.shots` 按 ID 读取。无结构的旧交接仍可填写计划镜头 ID。Studio 记录不是导演成稿。
+
 1. Studio 的 v1 兼容扩展 `provenance` 提供原始 manifest JSON、完整场次/角色/选角来源、Lookbook 原始快照。逐项复算 UTF-8 SHA256，绑定项目、版本和角色实例，缺正文、摘要不符、外来项目、旧版本或不支持的 schema 均拒绝。旧版不含扩展的导出需要重新通过官方接口导出，不补造证明。
 2. 输出 `cineweave.studio-shot-task/v1` 是**导演待创作任务**，登记在契约索引的 supportSchemas；原来的 52 类导演创作契约保持不变。角色、演员身份、造型、素材精确引用保留，不能拿 Studio 角色节点冒充 `characterSpecRef`。
 3. 根据任务里的完整场次和锁定引用，继续本页导演通案和调度流程，再由人物路由补全角色规格、造型状态和 `character_binding`，由镜头导演补表演、动作弧线、摄影机、构图、连续性和声音意图，最后进入逐镜分镜。所有新增设计注明导演创作；不能说这些是 Studio 已确认的表演或运镜。
