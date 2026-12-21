@@ -10,7 +10,7 @@
 
 交换格式变化时，修改本地 schema、规范示例、必要的 `contracts.json`，然后重建索引。提示词母稿保持平台中立；模型／界面语法只进入有日期官方证据、兼容检查和人工交接的 `PromptProjectionPlan`。
 
-不加入平台调用、浏览器自动化、生成适配器、运行时状态、产品 CLI、生产执行方法、凭据或已生成媒体声明。
+不加入平台调用、浏览器自动化、生成适配器、运行时状态、产品 CLI、凭据或已生成媒体声明。
 
 ## 中文与协议兼容
 
@@ -38,6 +38,8 @@
 
 ## 验证
 
+三维能力位于导演目录的 production，仅在请求涉及时读取。按 PRODUCTION_FILES 登记文件，随统一插件构建。测试时将 CW_BLENDER 指向 Blender 5.3，在 Python 3.11+、Pillow、FFmpeg 环境中运行 `python -X utf8 tests/test_3d.py`。
+
 Node.js 22+，无需安装依赖：
 
 ```powershell
@@ -52,7 +54,7 @@ npm run test:bundle
 
 分发清单由声明的基础资源、生命周期和契约索引派生，不硬编码文件数。构建必须字节相同，不转换、扁平化 schema、改路径、生成提示词或引入隐藏依赖。schema 通过不能代替代表性新任务评审。
 
-随包 CLI 及其同目录依赖保持只读、自包含，安装须保留分发清单登记的完整脚本目录，包括 Studio 输入适配和风格卡读取工具。输入变化同步指南与回归，拒绝重复键、无效 Unicode 标量和非有限数。视频声明的 `checkedAt` 使用有效公历 `YYYY-MM-DD`，不证明来源真实性、新鲜度或账号适用性。逐镜评审分别检查 `valid`、`coverageComplete`、`reviewComplete`。
+随包 Node 检查器及其同目录依赖保持只读、自包含，安装须保留分发清单登记的完整脚本目录，包括 Studio 输入适配和风格卡读取工具。输入变化同步指南与回归，拒绝重复键、无效 Unicode 标量和非有限数。视频声明的 `checkedAt` 使用有效公历 `YYYY-MM-DD`，不证明来源真实性、新鲜度或账号适用性。逐镜评审分别检查 `valid`、`coverageComplete`、`reviewComplete`。
 
 回归测试路径只在 `package.json` 的 `test` 命令维护，CI 先直接运行源码检查器再使用 `npm test`；仓库检查器从既有测试文件白名单核对精确集合，拒绝遗漏、重复、未登记文件、额外命令及 `pretest`／`posttest` 等生命周期脚本。其他脚本、固定 action SHA、只读权限及发布标签命令仍按准确配置校验。
 
@@ -80,7 +82,7 @@ npm run test:bundle
 
 提交保持聚焦、说明清楚。未经协调不改写他人工作或公开历史。用户可见行为、契约、知识、分发变化记录到 `CHANGELOG.md`。标签不可变，安装文档固定标签或准确提交，不指向移动分支。新标签须指向已合并并通过检查的提交，标签检查通过后再更新安装；不得移动已发布标签来伪装新版。
 
-包／Skill目录版本与正式产物各自既有版本（2.x与3.0.0）分别维护。版本准备先改作者metadata，再由 `contracts:index` 重建索引、`skills:sync` 物化专业副本。52份规范示例及其模拟 `v3.1.0` 回执字节固定，不因包升级改造历史fixture；校验器分别约束当前发布身份与固定fixture来源，不放宽真实产物的来源／哈希检查。完整旧版本和P0实际未提交源快照是不同恢复对象，不用旧HEAD冒充本轮基线。
+版本变更同步插件元数据、市场标签与契约目录，再执行 `contracts:index` 与 `skills:sync`。保留固定测试样例的原始字节。
 
 ## 冗余清理与内容审计
 
@@ -101,13 +103,6 @@ npm run test:bundle
 | [关键帧模板](https://github.com/wuwangzhang1216/DirectorSKILL/blob/c65ae0d14457053efb1e354c7e7f7e120d97fad1/assets/keyframe-prompt-template.md) | 静帧姿态、身份不变量、场景光源与逐镜取景分开 | 完整短片示例分别给首帧、运动、终态与剪辑窗口，不把连续动作写成一张图 |
 
 创作入口保留决定下一步所需的信息。测试数据移入 `tests/evaluations/`；维护审计不进入日常创作指令。机器契约保留为可选结构化交付，不继续扩张为运行时或生成平台。清理的目标是减少创作上下文负担，而非单纯降低文件数。
-
-插件安装固定 `v3.3.0`；历史 `v3.1.0` 继续保留：
-
-```bash
-codex plugin marketplace add Wilder1222/cineweave-director --ref v3.3.0
-codex plugin add cineweave-director@cineweave-director
-```
 
 完整短片、视觉开发与六视角评审的固定来源及取舍见研究报告，不随日常 Skill 加载。
 

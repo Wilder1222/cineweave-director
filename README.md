@@ -1,10 +1,8 @@
 <p align="center"><img src="assets/cineweave-director-logo.png" alt="CineWeave 导演标志" width="160"></p>
 <h1 align="center">CineWeave 导演</h1>
-<p align="center">从想法到故事、角色资产、分镜与提示词的中文 AIGC 创作 Skill。</p>
+<p align="center">中文短片创作、三维预演与审片。</p>
 
-输入一句创意、一段剧本或参考素材，得到当前需要的可编辑创作稿。可以只写一条生图提示词，也可以开发完整短片；复杂资料随任务读取，创作者无需理解数据契约。
-
-这是统一入口的 Skill 工作流：从 `$cineweave-director` 进入，入口判断本次要的结果，按需执行内部能力，再统一交付。用户只需描述需求，单图、参考整理、平台适配和评审都使用同一入口。
+从 `$cineweave-director` 开始，直接说明需要的结果。可以只写一条提示词，也可以从剧本走到镜头预演与审片。
 
 | 工作流能力 | 何时执行 | 返回入口的结果 |
 | --- | --- | --- |
@@ -12,27 +10,13 @@
 | 参考分析 | 需要分析实际素材或整理已声明的参考用途 | 观察、迁移／排除范围、绑定与未决项 |
 | 平台适配 | 已有母稿且需要指定平台的投射 | 忠实复制稿、实际控件及待核对项 |
 | 评审修复 | 请求检查、正式评审或处理明确问题 | 有依据的问题、最小修订责任与复查 |
+| 三维制作 | 请求建模、预演、特效或渲染时 | [资产、镜头与审片](skills/cineweave-director/production/cineweave-3d/guide.md) |
 
-只执行当前请求需要的步骤。内部结果返回导演入口后检查原请求、硬锁和完整性，再合并成一个最终结果；有上游问题则回到负责能力修订。默认同一代理执行，不需要后台调度服务。
+三维步骤随导演插件提供。按原镜号接入 Blender 5.3，按需读取 Houdini 缓存，再将试帧和视频交回评审。普通创作无需三维软件。需要检查局部修订时，可[按帧试渲并比较两个版本](skills/cineweave-director/production/cineweave-3d/references/jobs.md#同机位试帧)。
 
-## 可选的本地三维制作
-
-本仓库还提供 [CineWeave 3D](.agents/skills/cineweave-3d/SKILL.md)。开发检出目录可用 `$cineweave-3d` 串联资产库、Tripo 离线计划、Humanoit 导入检查、Blender 镜头和序列帧审阅。它沿用导演工作簿的镜号和帧区间。常规导演插件仍只交付原有创作能力，不启动 Blender 或付费任务。
-
-1. 在检出目录运行 `node scripts/build-3d.mjs`，将 `.build/cineweave-3d/.agents/skills/` 内的九个同级目录复制到目标项目的 `.agents/skills/`。先核对已有同名目录。重新打开项目后通过 `$cineweave-3d` 进入。
-2. 按 [本地作业说明](.agents/skills/cineweave-3d/references/jobs.md) 设置 Python 3.11+、Pillow、Blender 和 FFmpeg。运行 `python -X utf8 tests/test_3d.py`，配置 CW_BLENDER 后可执行真实渲染测试。
-3. 首次试跑使用自带合成测试件。`python -X utf8 .agents/skills/cineweave-3d/scripts/cw.py board .cw3d --out .cw3d/review.html` 生成离线审片页。输出仅供技术检查，作品选版需另做[视觉审阅](.agents/skills/cineweave-3d/references/review.md)。
-
-
-特效镜头通过 [时点表](.agents/skills/cineweave-fx/SKILL.md)、[路径布局](.agents/skills/cineweave-procedural/SKILL.md) 和 [Houdini 缓存交接](.agents/skills/cineweave-houdini/references/transfer.md) 接入同一作业。先按交接页运行 12 帧合成检查。读取已有缓存无需启动 Houdini。旧版工程保留原工具，升级后另建镜头版本。
-
-## 阶段结果产物验收（完整短片）
-
-对于完整制作，CineWeave 现在要求**每阶段都有真实可查看的结果**：导演卡与完整剧本、视觉六卡（风格／配色／材质／灯光／光位／LookDev）、空间图、走位表、分镜板、剪辑时间线、试片单和审阅报告。设计卡已经出图 ≠ 真实生成视频和材质样片已经通过。[查看 G0–G7 两条完整案例的 26 份图板](tests/evaluations/2026-10-16/stage-results-v1.md)。仓库开发检查：`npm run stage:check`（只读，不执行生成，也不认证实际媒体质量）。
+例如，要求“沿用现有分镜，用 Blender 预演机甲落地，触地后保持 6 帧再点火，给我接触帧和整段视频”。导演按镜号复用资产、核对剪辑时点，读取已有缓存，交付试片并标注未完成的效果。
 
 ## 开始创作
-
-当前发布版本为 `3.3.0`，包含统一入口、跨集项目与镜头回流、平台适配及 Studio 输入能力。当前源码继续整合色彩／妆容／动画画法、完整阶段图卡与 Seedance 2.5 提示词设计；各项文字与设计验证范围见优化报告与14案首版和Seedance 2.5 验证记录。源码更新不代表已有安装已重新加载，也不代表实际媒体或作者采纳通过。
 
 要完整交付，可直接提出“开发一部短片并生成全套提示词”。[短片创作流程](skills/cineweave-director/references/optional/short-film-creation.md)统一叙事、视觉开发、导演摄影、配音和剪辑；[完整样例《图尽》](skills/cineweave-director/references/optional/adaptation-example.md)展示每项可复制稿，不用自行补齐被省略的镜头。
 
@@ -70,7 +54,6 @@
 | 分镜与图生视频 | 逐镜初态、动作、终态、运镜、表演、声音及剪辑余量 |
 | 参考与修复 | 参考职责分工、可见问题、保留项、最小修改及复查点 |
 
-这是创作与规划 Skill，不调用生成平台，也不把计划当作媒体结果。模型参数、参考槽位和时长档位按实际界面核验；没有素材时可以提供方案，不能虚构观察。
 
 ## 按需使用的指南
 
@@ -89,16 +72,12 @@
 
 ## 安装与使用
 
-本版为 `3.3.0`，新增跨集项目、资产消费与镜头回流的按需工作流，保留最新主线的写作、平台适配和 Studio 输入能力。安装使用固定版本标签 `v3.3.0`；旧 `v3.1.0` 不包含本版的统一入口和影视参考库。完整工作流包含四个 `skills/` 目录，从 `$cineweave-director` 开始。内部三个 Skill 由入口明确交接，不自动作为独立用户入口。不要只复制 `SKILL.md`，各目录都需要相邻参考与脚本。
+CineWeave Director 3.4.0 使用统一入口 `$cineweave-director`。按版本标签安装，三维工具已随包提供。
 
 ```bash
-codex plugin marketplace add Wilder1222/cineweave-director --ref v3.3.0
+codex plugin marketplace add Wilder1222/cineweave-director --ref v3.4.0
 codex plugin add cineweave-director@cineweave-director
 ```
-
-已配置该版本来源时，可先运行 `codex plugin marketplace upgrade cineweave-director`，再运行安装命令。安装后核对宿主显示的版本与实际参考文件；宿主尚未重新加载时，在新会话中使用新版。源码合并与本地构建不会自动更新已有安装。
-
-仓库维护者先执行 `npm run skills:sync` 再构建 `.build/cineweave-director`，该目录包含完整工作流。可用 `node scripts/build-plugin-bundle.mjs --skill cineweave-review` 构建自包含单叶包；这用于独立分发和兼容检查。只装导演时，同一入口用本包资料恢复缺失内部能力。宿主可能显示带插件前缀的名字，例如 `cineweave-director:cineweave-review`，入口按实际发现的准确路径交接。用户现有插件缓存不会由构建自动更新。旧版安装说明与版本发布约定见[贡献指南](CONTRIBUTING.md)。
 
 ## 可选检查与结构化交付
 
@@ -123,29 +102,4 @@ node skills/cineweave-director/scripts/check-change-impact.mjs impact.json
 
 系统集成需要规范 JSON 时，按[契约索引](skills/cineweave-director/resources/contracts/index.json)读取对应 schema 与示例；工作稿不必填写整套协议。机器字段、枚举、参数及哈希保持兼容，说明与创作文本使用中文。示例中的许可、引用和回执是模拟数据。
 
-## 维护与验证
-
-```powershell
-npm run skills:sync
-npm run skills:sync:check
-npm test
-npm run contracts:index:check
-npm run validate
-npm run build
-npm run validate:bundle
-npm run test:bundle
-```
-
-修改 schema 或规范示例后先执行 `npm run contracts:index`。校验同时覆盖本地章节链接和隔离包内工具。开发评测留在 `tests/evaluations/`，不随 Skill 分发。跨集项目与镜头回流的范围、合成案例和验收边界见本次工程记录。
-
-多 Skill 的目标边界、共享契约与编排验证见拆分和编排计划，实际启用与逐阶段审阅见执行记录。当前目录已启用导演、平台适配、参考分析与评审修复；以 `skill-catalog.json` 的启用集合为准。
-
-本轮项目审阅、最佳实践取舍、实施计划和实际验证见2026-09-23 改进记录。
-
-电影摄影、画风画质、引擎与真人表演的新增来源、实施落点和文字试跑见2026-10-10 专业制作调研。实际媒体质量须依据生成或拍摄结果另行验收。
-
-专业导演优化计划的分阶段实施见2026-10-11 执行记录。时间契约检查区分本地有效与精确上游覆盖；完整覆盖缺证据时查看 `unverified`。导演方法与复制稿的关系可参照[同场覆盖对照](skills/cineweave-director/references/optional/shot-design-workbench.md#同一场次的覆盖对照)。
-
-Higgsfield 对标重构计划与分阶段执行记录记录精确上下文、平台复制稿、镜头程序和变更传播的新增检查。调用方注册表和能力档案仍是声明来源，结构与哈希一致不证明实际权利、当前服务支持或媒体质量。
-
-维护约定与来源见[贡献指南](CONTRIBUTING.md)，安全说明见 [SECURITY.md](SECURITY.md)，许可证为 [MIT](LICENSE)。
+[贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [MIT 许可证](LICENSE)

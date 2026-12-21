@@ -1,4 +1,0 @@
-interface:
-  display_name: "CineWeave · 渲染与审片"
-  short_description: "在本机或 A4500 上逐帧渲染、断点续跑并生成审阅样片"
-  default_prompt: "使用 $cineweave-render 用已有镜头先出一张试渲，检查实际设备和输出。"

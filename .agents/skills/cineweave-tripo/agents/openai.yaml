@@ -1,4 +1,0 @@
-interface:
-  display_name: "CineWeave · Tripo 重建"
-  short_description: "复用 Tripo 任务并规划图生模型、多视图重建和零件拆分"
-  default_prompt: "使用 $cineweave-tripo 先查找已有任务，再准备四视图重建计划，不提交付费任务。"

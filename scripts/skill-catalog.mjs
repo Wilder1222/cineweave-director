@@ -195,12 +195,47 @@ function sortedPaths(values, label, { deduplicate = false } = {}) {
   return [...new Set(paths)].sort((left, right) => left.localeCompare(right, "en"));
 }
 
+export const PRODUCTION_FILES = Object.freeze([
+  "production/cineweave-3d/guide.md",
+  "production/cineweave-3d/assets/Probe.glb",
+  "production/cineweave-3d/assets/probe.json",
+  "production/cineweave-3d/references/design.md",
+  "production/cineweave-3d/references/jobs.md",
+  "production/cineweave-3d/references/review.md",
+  "production/cineweave-3d/scripts/board.py",
+  "production/cineweave-3d/scripts/cw.py",
+  "production/cineweave-3d/scripts/proof.py",
+  "production/cineweave-3d/scripts/timeline.py",
+  "production/cineweave-asset-library/guide.md",
+  "production/cineweave-asset-library/scripts/catalog.py",
+  "production/cineweave-blender/guide.md",
+  "production/cineweave-blender/scripts/assemble.py",
+  "production/cineweave-fx/guide.md",
+  "production/cineweave-fx/assets/shot.json",
+  "production/cineweave-fx/scripts/cues.py",
+  "production/cineweave-houdini/guide.md",
+  "production/cineweave-houdini/references/transfer.md",
+  "production/cineweave-houdini/scripts/bridge.py",
+  "production/cineweave-houdini/scripts/export_vdb.py",
+  "production/cineweave-houdini/scripts/fixture.py",
+  "production/cineweave-procedural/guide.md",
+  "production/cineweave-procedural/assets/path.json",
+  "production/cineweave-procedural/scripts/layout.py",
+  "production/cineweave-humanoit/guide.md",
+  "production/cineweave-humanoit/scripts/check_glb.py",
+  "production/cineweave-render/guide.md",
+  "production/cineweave-render/scripts/frames.py",
+  "production/cineweave-tripo/guide.md",
+  "production/cineweave-tripo/scripts/plan.py"
+]);
+
 function canonicalProfileFiles({ lifecycle, index }) {
   const files = [
     PLUGIN_FILE, "LICENSE", `${CANONICAL_ROOT}/SKILL.md`, `${CANONICAL_ROOT}/agents/openai.yaml`,
     `${CANONICAL_ROOT}/contracts.json`, `${CANONICAL_ROOT}/reference-lifecycle.json`,
     `${CANONICAL_ROOT}/resources/contracts/index.json`,
     `${CANONICAL_ROOT}/assets/adaptation-example.html`,
+    ...PRODUCTION_FILES.map((path) => `${CANONICAL_ROOT}/${path}`),
     ...HELPERS.map((name) => `${CANONICAL_ROOT}/scripts/${name}`),
   ];
   assert(Array.isArray(lifecycle.references), "lifecycle.references must be an array");
@@ -252,7 +287,7 @@ export function createSkillExportPlan(sourceRoot, model, canonicalInventory, tar
   const skills = names.map((name) => {
     const destinationRoot = target.type === "plugin" ? `skills/${name}` : ".";
     const authoringRoot = name === DIRECTOR ? CANONICAL_ROOT : `skill-sources/${name}`;
-    const exports = coreFiles.map((path) => {
+    const exports = coreFiles.filter((path) => name === DIRECTOR || !path.startsWith(`${CANONICAL_ROOT}/production/`)).map((path) => {
       const localPath = path.slice(CANONICAL_ROOT.length + 1);
       return {
         source: name !== DIRECTOR && ENTRY_FILES.has(localPath) ? `${authoringRoot}/${localPath}` : path,

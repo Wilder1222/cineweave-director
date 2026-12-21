@@ -1,4 +1,0 @@
-interface:
-  display_name: "CineWeave · Humanoit 人物"
-  short_description: "从参考体型拟合角色，检查 GLB 蒙皮、动作与 Blender 交接"
-  default_prompt: "使用 $cineweave-humanoit 核查人物 GLB 的骨骼、动作、权重与米制比例。"

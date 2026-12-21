@@ -1,4 +1,0 @@
-interface:
-  display_name: "CineWeave · 特效设计"
-  short_description: "将接触、破碎、喷焰和烟尘的节奏落实到镜头帧表与审片帧"
-  default_prompt: "使用 $cineweave-fx 把镜头中的撞击与喷焰拆成触发帧和复核帧。"
