@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -42,16 +43,81 @@ if cfg["device"] != "CPU":
     if not names:
         raise RuntimeError("Requested GPU unavailable; no CPU fallback")
 print("DEVICE", backend, names, flush=True)
-fmt = cfg.get("format", "PNG")
+args = sys.argv[sys.argv.index("--") + 1:]
+proof = bool(args)
+if proof:
+    modes, indices = json.loads(args[0])
+else:
+    modes, indices = ["final"], range(cfg["start"], cfg["end"] + 1)
+fmt = "PNG" if proof else cfg.get("format", "PNG")
 s.render.image_settings.file_format = fmt
 s.render.image_settings.color_depth = "16" if fmt == "OPEN_EXR" else "8"
 ext = "exr" if fmt == "OPEN_EXR" else "png"
-folder = root / "frames"
-folder.mkdir(exist_ok=True)
-for idx in range(cfg["start"], cfg["end"] + 1):
+
+
+def diagnostic(mode):
+    mat = b.data.materials.new("CW_" + mode)
+    if mat.node_tree is None:
+        mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    if mode == "clay":
+        shader = nodes.new("ShaderNodeBsdfDiffuse")
+        shader.inputs["Color"].default_value = (0.5, 0.5, 0.5, 1)
+    else:
+        # Denoising destroys the one-pixel edges we want to inspect.
+        s.cycles.use_denoising = False
+        s.cycles.pixel_filter_type = "BOX"
+        wire = nodes.new("ShaderNodeWireframe")
+        wire.use_pixel_size = True
+        wire.inputs["Size"].default_value = 1
+        shader = nodes.new("ShaderNodeEmission")
+        links.new(wire.outputs[0], shader.inputs["Color"])
+    links.new(shader.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+def transform(obj):
+    return [round(v, 6) for row in obj.matrix_world for v in row]
+
+
+def capture_settings():
+    graph = b.context.evaluated_depsgraph_get()
+    cam = s.camera.evaluated_get(graph)
+    lens, view = cam.data, s.view_settings
+    lights = {}
+    for inst in graph.object_instances:
+        o = inst.object
+        if o.type == "LIGHT" and not o.hide_render:
+            light = o.data
+            lights.setdefault(o.name, []).append([
+                transform(inst), light.type, light.energy, list(light.color),
+                getattr(light, "size", None), getattr(light, "angle", None),
+                getattr(light, "shadow_soft_size", None),
+            ])
+    return {
+        "camera": cam.name, "matrix": transform(cam), "projection": lens.type,
+        "lens": lens.lens, "ortho_scale": lens.ortho_scale,
+        "sensor": [lens.sensor_fit, lens.sensor_width, lens.sensor_height],
+        "shift": [lens.shift_x, lens.shift_y],
+        "clip": [lens.clip_start, lens.clip_end],
+        "resolution": [s.render.resolution_x, s.render.resolution_y],
+        "aspect": [s.render.pixel_aspect_x, s.render.pixel_aspect_y],
+        "fps": [s.render.fps, s.render.fps_base],
+        "exposure": view.exposure, "display": [view.view_transform, view.look, view.gamma],
+        "lights": lights, "world_color": list(s.world.color) if s.world else None,
+        "seed": s.cycles.seed, "animated_seed": s.cycles.use_animated_seed,
+        "samples": s.cycles.samples, "denoise": s.cycles.use_denoising,
+        "backend": backend, "devices": names,
+        "blender": b.app.version_string,
+    }
+
+
+def render(folder, idx, mode):
     p = folder / f"{idx:06d}.{ext}"
     meta = p.with_suffix(".json")
-    if p.is_file() and meta.is_file():
+    if not proof and p.is_file() and meta.is_file():
         try:
             old = json.loads(meta.read_text("utf8"))
             if (
@@ -62,7 +128,7 @@ for idx in range(cfg["start"], cfg["end"] + 1):
                 and old["frame"] == idx
                 and old["sha256"] == hashlib.sha256(p.read_bytes()).hexdigest()
             ):
-                continue
+                return
         except (TypeError, AttributeError, KeyError, ValueError):
             pass
     s.frame_set(idx)
@@ -78,6 +144,11 @@ for idx in range(cfg["start"], cfg["end"] + 1):
                 raise ValueError(
                     f"Volume frame {idx} invalid: {vol.grids.frame} {vol.grids.error_message}"
                 )
+    if "seed" in cfg:
+        s.cycles.seed = cfg["seed"]
+        s.cycles.use_animated_seed = False
+    if proof:
+        settings = capture_settings()
     temp = folder / ("pending-" + p.name)
     s.render.filepath = str(temp)
     temp.unlink(missing_ok=True)
@@ -98,7 +169,22 @@ for idx in range(cfg["start"], cfg["end"] + 1):
         "blender": b.app.version_string,
         "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
     }
+    if proof:
+        info.update(mode=mode, capture=settings, verdict="needs_visual_review")
     tmp = meta.with_suffix(".part")
     tmp.write_text(json.dumps(info, ensure_ascii=False), "utf8")
     tmp.replace(meta)
-    print("CW_FRAME", info, flush=True)
+    print("CW_FRAME", info if not proof else (idx, mode, info["sha256"]), flush=True)
+
+
+# Session-only overrides. Render the original look before changing any layer.
+for mode in sorted(modes, key=lambda m: m != "final"):
+    folder = root / "proofs" / mode if proof else root / "frames"
+    folder.mkdir(parents=True, exist_ok=True)
+    if mode != "final":
+        s.render.use_compositing = False
+        mat = diagnostic(mode)
+        for layer in s.view_layers:
+            layer.material_override = mat
+    for idx in indices:
+        render(folder, idx, mode)

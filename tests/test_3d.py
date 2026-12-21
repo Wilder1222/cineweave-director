@@ -236,6 +236,61 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(sum("duplicate_of" in r for r in report["assets"]), 1)
         self.assertNotIn("DO_NOT_COPY", str(report))
 
+    def test_proof_arguments(self):
+        self.job(seed=True)
+        self.assertIn("seed", self.cli("job.json", "--plan", code=1))
+        self.job()
+        self.assertIn("--at", self.cli("job.json", "--at", "6", code=1))
+        self.assertIn("--at", self.cli("job.json", "--proof", "clay", "--at", "25", code=1))
+        self.cli("job.json", "--stage", "--proof", "final", code=2)
+        self.assertFalse((self.root / ".cw3d").exists())
+
+    @unittest.skipUnless(os.environ.get("CW_BLENDER"), "requires Blender")
+    def test_proof_compare(self):
+        cfg = dict(
+            start=1, end=5, review_frames=[2], samples=1, seed=17,
+            fx={"cues": [{"id": "hit", "at": 5, "duration": 1, "kind": "contact"}]},
+        )
+        self.job(**cfg)
+        self.cli("job.json", "--proof", "wireframe", "final", "clay", "--at", "2")
+        shot = self.root / ".cw3d/PROBE"
+        first = shot / "v001"
+        self.assertFalse((first / "frames").exists())
+        self.assertFalse((first / "review.mp4").exists())
+        self.assertEqual(read(first / "status.json")["phase"], "staged")
+        images = list(first.glob("proofs/*/*.png"))
+        self.assertEqual(len(images), 3)
+        pixels = set()
+        for path in images:
+            receipt = read(path.with_suffix(".json"))
+            self.assertEqual(receipt["frame"], 2)
+            self.assertEqual(receipt["capture"]["seed"], 17)
+            with Image.open(path) as im:
+                pixels.add(im.convert("RGB").tobytes())
+        self.assertEqual(len(pixels), 3)
+        self.cli("board", ".cw3d", "--out", "index.html")
+        page = (self.root / "index.html").read_text("utf8")
+        for mode in ("wireframe", "clay", "final"):
+            self.assertIn(f"proofs/{mode}/000002.png", page)
+
+        self.job(**cfg, version="v002")
+        self.cli("job.json", "--proof", "clay")
+        self.assertEqual(
+            sorted(p.stem for p in shot.glob("v002/proofs/clay/*.png")),
+            ["000001", "000002", "000003", "000004", "000005"],
+        )
+        args = ["--frame", "2", "--mode", "clay"]
+        report = json.loads(self.cli("compare", first, shot / "v002", *args))
+        self.assertEqual(report["capture_changes"], {})
+        self.assertEqual(report["verdict"], "needs_visual_review")
+        self.job(**cfg, version="v003", camera="Left")
+        self.cli("job.json", "--proof", "clay", "--at", "2")
+        diff = json.loads(self.cli("compare", first, shot / "v003", *args, code=2))
+        self.assertIn("matrix", diff["capture_changes"])
+        self.assertEqual(diff["capture_changes"]["camera"], ["Front", "Left"])
+        (first / "proofs/clay/000002.png").write_bytes(b"bad")
+        self.assertIn("Invalid proof", self.cli("compare", first, shot / "v002", *args, code=2))
+
     def test_timeline(self):
         self.write(
             "cut.json",
@@ -313,6 +368,10 @@ class Pipeline(unittest.TestCase):
             im.verify()
         self.assertEqual(keep.stat().st_mtime_ns, before)
         self.assertEqual((base / "render.log").read_bytes().count(b"CW_FRAME"), 1)
+        status = read(base / "status.json")
+        self.cli("job.json", "--proof", "wireframe", "--at", "0")
+        self.assertEqual(status, read(base / "status.json"))
+        self.assertEqual(keep.stat().st_mtime_ns, before)
         self.cli("board", ".cw3d", "--out", "index.html")
         page = (self.root / "index.html").read_text("utf8")
         for item in ("reference.png", "000001.png", "review.mp4"):
