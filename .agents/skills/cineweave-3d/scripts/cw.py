@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+import proof
+
 HERE = Path(__file__).resolve().parent
 
 
@@ -140,6 +142,7 @@ def run(a):
         "max_glb_triangles",
         "review_frames",
         "fx",
+        "seed",
     }
     if set(cfg) - allowed:
         raise ValueError("Unknown keys: " + str(set(cfg) - allowed))
@@ -170,6 +173,10 @@ def run(a):
         type(i) != int or not cfg["start"] <= i <= cfg["end"] for i in samples
     ):
         raise ValueError("review_frames must be within the shot")
+    if "seed" in cfg and (type(cfg["seed"]) != int or not 0 <= cfg["seed"] <= 2147483647):
+        raise ValueError("seed must be a nonnegative 32-bit signed integer")
+    if a.at and (not a.proof or any(not cfg["start"] <= i <= cfg["end"] for i in a.at)):
+        raise ValueError("--at requires --proof and frame numbers within the shot")
     blender = a.blender or os.getenv("CW_BLENDER") or shutil.which("blender")
     if not blender:
         raise ValueError("Set CW_BLENDER to blender executable")
@@ -217,7 +224,7 @@ def run(a):
     spec = importlib.util.spec_from_file_location("cw_catalog", cat)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    for p in (checker, build, frames, cat, Path(__file__)):
+    for p in (checker, build, frames, cat, Path(__file__), Path(proof.__file__)):
         lock["tools"][p.name] = sha(p)
     names = set()
     jobs = []
@@ -298,6 +305,9 @@ def run(a):
             "layouts": layouts,
             "caches": bridge.caches(cfg, base, ident, sha),
         }
+    checks = sorted(
+        {cfg["start"], (cfg["start"] + cfg["end"]) // 2, cfg["end"], *samples}
+    )
     dest = a.out.resolve() / key
     if a.out.resolve() not in dest.resolve().parents:
         raise ValueError("Output escapes root")
@@ -329,6 +339,7 @@ def run(a):
                 + log.read_bytes()[-900:].decode("utf8", "replace")
             )
 
+    proof_running = False
     try:
         if (dest / "lock.json").exists() and read(dest / "lock.json") != lock:
             raise ValueError("Concurrent change to inputs")
@@ -370,6 +381,18 @@ def run(a):
                 )
             launch("assemble", build, [dest], scene)
             save(staged, {x: sha(dest / x) for x in outputs})
+            save(status, {"phase": "staged", "approval": "unreviewed"})
+        if a.proof:
+            # Diagnostic captures never change full-sequence status or frame files.
+            proof_running = True
+            indices = sorted(set(a.at or checks))
+            modes = sorted(set(a.proof))
+            launch("proof", frames, [json.dumps([modes, indices])], dest / "scene.blend")
+            for idx in indices:
+                for mode in modes:
+                    proof.verify(dest, mode, idx)
+            print(dest / "proofs", modes, indices, "needs_visual_review")
+            return
         if a.stage:
             if status.is_file() and read(status)["phase"] == "rendered":
                 print("Staging already complete", dest)
@@ -396,9 +419,6 @@ def run(a):
             receipts.append(m)
         if ext == "png":
             ffmpeg(dest, cfg)
-        checks = sorted(
-            {cfg["start"], (cfg["start"] + cfg["end"]) // 2, cfg["end"], *samples}
-        )
         qa = {
             "frames": checks,
             "warnings": [],
@@ -452,6 +472,8 @@ def run(a):
         save(status, report)
         print(dest, report)
     except Exception as e:
+        if proof_running:
+            raise
         save(
             dest / "status.json",
             {"phase": "error", "reason": str(e)[:260], "approval": "unreviewed"},
@@ -467,6 +489,7 @@ if __name__ == "__main__":
         "fx": script("fx", "cues.py"),
         "procedural": script("procedural", "layout.py"),
         "board": HERE / "board.py",
+        "compare": HERE / "proof.py",
         "timeline": HERE / "timeline.py",
         "catalog": script("asset-library", "catalog.py"),
         "tripo": script("tripo", "plan.py"),
@@ -478,11 +501,14 @@ if __name__ == "__main__":
             )
         )
     parser = argparse.ArgumentParser(
-        description="Run a locked 3D shot. Also: cw.py {catalog,timeline,tripo,board,houdini,fx,procedural} --help"
+        description="Run a locked 3D shot. Also: cw.py {catalog,timeline,tripo,board,compare,houdini,fx,procedural} --help"
     )
     parser.add_argument("job", type=Path)
     parser.add_argument("--out", type=Path, default=Path(".cw3d"))
     parser.add_argument("--blender")
-    parser.add_argument("--plan", action="store_true")
-    parser.add_argument("--stage", action="store_true")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--plan", action="store_true")
+    action.add_argument("--stage", action="store_true")
+    action.add_argument("--proof", nargs="+", choices=proof.MODES, help="Capture PNG diagnostics only")
+    parser.add_argument("--at", nargs="+", type=int, help="Exact proof frames (default: review set)")
     run(parser.parse_args())

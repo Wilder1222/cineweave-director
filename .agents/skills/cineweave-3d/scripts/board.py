@@ -4,9 +4,13 @@ import argparse
 import html
 import json
 import os
+import sys
 from collections import Counter
 from pathlib import Path
 from urllib.parse import quote
+
+sys.dont_write_bytecode = True
+import proof
 
 p = argparse.ArgumentParser()
 p.add_argument("folder", type=Path)
@@ -25,6 +29,9 @@ def e(s):
 
 
 def url(f):
+    # Windows has no relative paths between volumes or different UNC shares.
+    if os.name == "nt" and f.absolute().drive.casefold() != a.out.absolute().drive.casefold():
+        return f.absolute().as_uri()
     return quote(Path(os.path.relpath(f, a.out.parent)).as_posix(), safe="/")
 
 
@@ -89,6 +96,28 @@ for f in receipts:
             if events:
                 checks += f"<p>设计时点　{events}</p>"
 
+    rows = {}
+    for mode in proof.MODES:
+        for src in sorted((dr / "proofs" / mode).glob("*.png")):
+            if not src.stem.isdecimal():
+                continue
+            num = int(src.stem)
+            try:
+                capture = proof.verify(dr, mode, num)
+            except (OSError, ValueError, KeyError, TypeError):
+                issues.append(e(f"{c['id']} {c['version']} · {mode} {num} 试帧或回执异常"))
+                continue
+            name = {"wireframe": "线框", "clay": "灰模", "final": "原材质"}[mode]
+            label = e(f"{name} · {capture['camera']}")
+            rows.setdefault(num, []).append(
+                f'<div><a href="{url(src)}"><img loading="lazy" src="{url(src)}" alt="{label}">{label}</a>'
+                f' · {link(src.with_suffix(".json"), "参数")}</div>'
+            )
+    if rows:
+        checks += "<h4>独立试帧 · 待目审</h4>" + "".join(
+            f'<p>第 {num} 帧</p><div class="gallery">{"".join(rows[num])}</div>'
+            for num in sorted(rows)
+        )
     file = dr / "frames" / f"{c['start']:06d}.png"
     visual = '<div class="exr">EXR</div>' if c.get("format") == "OPEN_EXR" else ""
     if (
@@ -99,10 +128,19 @@ for f in receipts:
         visual = f'<a href="{url(file)}"><img alt="{e(c["id"])}" src="{url(file)}"></a>'
         if st.get("review_video"):
             visual = f'<video muted loop controls preload="metadata" poster="{url(file)}" src="{url(dr / "review.mp4")}"></video>'
-    if st["phase"] != "rendered":
+    if st["phase"] != "rendered" and not (rows and st["phase"] == "staged"):
         issues.append(e(c["id"]) + " · " + e(st["phase"]))
+    summary = [st["phase"], f"{c['width']} × {c['height']}"]
+    if rows:
+        summary.append(f"试帧 {len(rows)} 帧 / {sum(map(len, rows.values()))} 张")
+    if "frames" in st:
+        summary.append(f"序列 {st['frames']} 帧")
+    if st.get("backend"):
+        summary.append("/".join(st["backend"]))
     cards.append(
-        f"<article>{visual}<h3>{e(c['id'])} <small>{e(c['version'])}</small></h3><p>{e(st['phase'])} · {e(st.get('frames', 0))} 帧 · {e(c['width'])} × {e(c['height'])} · {e('/'.join(st.get('backend', [])))}</p>{link(f, '回执')}　{link(dr / 'scene.blend', '工程') if (dr / 'scene.blend').is_file() else ''}{checks}</article>"
+        f"<article>{visual}<h3>{e(c['id'])} <small>{e(c['version'])}</small></h3>"
+        f"<p>{e(' · '.join(summary))}</p>{link(f, '回执')}　"
+        f"{link(dr / 'scene.blend', '工程') if (dr / 'scene.blend').is_file() else ''}{checks}</article>"
     )
 stats.append((len(cards), "测试作业"))
 if a.catalog:

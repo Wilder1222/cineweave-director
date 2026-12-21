@@ -152,6 +152,7 @@ export const LOCAL_3D_FILES = Object.freeze([
   "skills/cineweave-3d/references/review.md",
   "skills/cineweave-3d/scripts/board.py",
   "skills/cineweave-3d/scripts/cw.py",
+  "skills/cineweave-3d/scripts/proof.py",
   "skills/cineweave-3d/scripts/timeline.py",
   "skills/cineweave-asset-library/SKILL.md",
   "skills/cineweave-asset-library/agents/openai.yaml",

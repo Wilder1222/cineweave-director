@@ -61,6 +61,7 @@ description: "CineWeave 中文 AIGC 创作工作流统一入口。适用于单�
 
 ## 按需深入与可选规范交付
 
+- **三维制作与返修**：沿用 `production_plan` 和 `review_repair`，按[三维试镜与复验](references/optional/rendering-quality-workflows.md#三维试镜与复验)交出导演简报与最小试验。用户要求实际制作且环境提供 `$cineweave-3d` 时，交给独立工作流执行，导演端只依据返回的实物评审。
 - **风格与参考库**：调色／妆容／动画画法（68 张卡）经[名称调用](references/routes/style.md#按风格名称调用与独立组合)与 `scripts/read-style-card.mjs` 精准读取；影视参考读[影视作品参考库](references/optional/film-television-reference-library.md)；镜头技法读[镜头语言词典](references/optional/cinematic-patterns.md#镜头语言与叙事作用词典)；导演风格读[视觉风格库](references/optional/master-style-presets.md)。
 - **跨集与 Studio 交接**：多集短剧与候选回流读[项目工作流](references/optional/project-workflow.md)；收到 Studio `cineweave.director-input/v1` 时按[Studio 结构化入口](references/optional/scene-directing-pipeline.md#studio-制作交接的结构化入口)运行只读适配与校验。
 - **核心治理与可选 JSON**：连续性读[连续性](references/core/visual-bible-and-continuity.md)，版本冲突读[产物控制](references/core/artifact-control-and-precedence.md)，变更传播读[变更影响](references/optional/drafts-and-change-impact.md)，加载条件见[生命周期清单](reference-lifecycle.json)。仅在要求规范 JSON 时从 [contracts.json](contracts.json) 与[契约索引](resources/contracts/index.json)选择 schema 与示例，保持精确 kind、ID、版本与哈希，不暗解 `latest`。

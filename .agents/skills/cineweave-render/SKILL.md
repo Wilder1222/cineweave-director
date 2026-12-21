@@ -1,6 +1,6 @@
 ---
 name: cineweave-render
-description: "为 CineWeave 的 Blender 工程执行 CPU 或 A4500 OptiX 试帧、帧序列续渲、EXR 输出、FFmpeg 审片和交付检查。"
+description: "为 CineWeave 的 Blender 工程执行同帧线框、灰模与原材质对照，CPU 或 A4500 OptiX 试帧、序列续渲、EXR 输出、FFmpeg 审片和交付检查。"
 ---
 
 # 渲染与审片
@@ -12,6 +12,6 @@ description: "为 CineWeave 的 Blender 工程执行 CPU 或 A4500 OptiX 试帧�
 3. 中断后同配置重跑。脚本校验每帧校验和并跳过完好帧。输出问题看 render.log、status.json、逐帧回执；因配置或软件变化另开版本。检查动态穿模、跳帧、噪点闪烁、镜头方向及声音同步。用 ffprobe 检验成片时长、帧率、音轨；按 G5 镜号回写评审建议，保持原 G7 审阅结论。
 4. 单机直接用序列。确有多机时再考虑 [Flamenco](https://flamenco.blender.org/usage/shared-storage/)，先验证各机相对路径、版本、缓存和渲染设备。统一入口不负责农场调度。
 
-用 review_frames 指定触地、撞击或焦点转换的帧。按照 [审阅方法](../cineweave-3d/references/review.md) 读取警告并完成视觉复测。
+只需诊断时用 [同机位试帧](../cineweave-3d/references/jobs.md#同机位试帧) 的 `--proof` 和 `--at`。单写 review_frames 仍会渲染全段。试帧核对 proof.log 和 proofs 下的逐帧参数，返修用 compare 检查记录的条件，再按 [审阅方法](../cineweave-3d/references/review.md) 看实际画面。每帧成本参照本次设备和实测耗时，另计启动、缓存与合片，勿把试帧速度当作全片承诺。
 
 渲染时逐帧检查体积读取。区分缺少模拟输入、缓存版本变化和渲染文件损坏。审片时对照特效时点、缓存和画面，确认真实触发与动作接触一致。见 [缓存交接](../cineweave-houdini/references/transfer.md)。
