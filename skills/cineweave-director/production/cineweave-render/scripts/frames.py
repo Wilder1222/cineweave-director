@@ -65,6 +65,35 @@ def diagnostic(mode):
     if mode == "clay":
         shader = nodes.new("ShaderNodeBsdfDiffuse")
         shader.inputs["Color"].default_value = (0.5, 0.5, 0.5, 1)
+    elif mode in ("depth", "normal", "object_id"):
+        shader = nodes.new("ShaderNodeEmission")
+        if mode == "normal":
+            scale = nodes.new("ShaderNodeVectorMath")
+            scale.operation = "MULTIPLY_ADD"
+            links.new(nodes.new("ShaderNodeNewGeometry").outputs["Normal"], scale.inputs[0])
+            scale.inputs[1].default_value = (0.5,) * 3
+            scale.inputs[2].default_value = (0.5,) * 3
+            color = scale.outputs[0]
+        elif mode == "depth":
+            # Near-white inverse depth keeps distant geometry out of the highlight rolloff.
+            z = nodes.new("ShaderNodeCameraData").outputs["View Z Depth"]
+            plus = nodes.new("ShaderNodeMath")
+            plus.operation = "ADD"
+            plus.inputs[1].default_value = 1
+            links.new(z, plus.inputs[0])
+            ratio = nodes.new("ShaderNodeMath")
+            ratio.operation = "DIVIDE"
+            ratio.inputs[0].default_value = 1
+            links.new(plus.outputs[0], ratio.inputs[1])
+            color = ratio.outputs[0]
+        else:
+            ramp = nodes.new("ShaderNodeValToRGB")
+            ramp.color_ramp.elements[0].color = (1, 0.04, 0.1, 1)
+            ramp.color_ramp.elements[1].color = (0.02, 0.3, 1, 1)
+            ramp.color_ramp.elements.new(0.5).color = (0.1, 1, 0.05, 1)
+            links.new(nodes.new("ShaderNodeObjectInfo").outputs["Random"], ramp.inputs[0])
+            color = ramp.outputs[0]
+        links.new(color, shader.inputs["Color"])
     else:
         # Denoising destroys the one-pixel edges we want to inspect.
         s.cycles.use_denoising = False
@@ -178,7 +207,7 @@ def render(folder, idx, mode):
 
 
 # Session-only overrides. Render the original look before changing any layer.
-for mode in sorted(modes, key=lambda m: m != "final"):
+for mode in sorted(modes, key=lambda m: (m != "final", m == "wireframe")):
     folder = root / "proofs" / mode if proof else root / "frames"
     folder.mkdir(parents=True, exist_ok=True)
     if mode != "final":
@@ -186,5 +215,7 @@ for mode in sorted(modes, key=lambda m: m != "final"):
         mat = diagnostic(mode)
         for layer in s.view_layers:
             layer.material_override = mat
+    if mode in ("depth", "normal", "object_id"):
+        s.cycles.use_denoising = False
     for idx in indices:
         render(folder, idx, mode)

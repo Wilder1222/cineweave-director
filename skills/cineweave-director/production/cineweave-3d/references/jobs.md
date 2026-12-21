@@ -61,6 +61,58 @@ python -X utf8 $cw compare .cw3d/S01/v001 .cw3d/S01/v002 --mode clay --frame 120
 
 比较器核对同镜同帧同模式的文件哈希与各自回执，输出两张图路径、采集参数差异及输入、配置、工具变动项。退出 2 时检查参数漂移、工具变化或证据错误。退出 0 仍须核查输入差异是否只涉及目标变量，打开图像目审。记录覆盖相机矩阵、投影、焦距、画幅、帧率、基础灯光、曝光、色彩变换、采样和设备等。复杂节点、约束、焦点、主体姿态和模拟缓存需另行核实。回执不证明像素相同、物理正确或已批准。正式渲染使用同一作业去掉 `--proof` 和 `--at`，改变采样或分辨率时开新版本。
 
+### 补充诊断图
+
+按需选 `--proof depth normal object_id`。depth 把相机空间正向深度 z 映射为 1/(z+1)，近亮远暗。normal 将世界空间着色法线从 [-1,1] 映射到 [0,1]。object_id 根据 Blender 对象随机值分色，用于发现物体边界，相同颜色不能证明对象相同。它们沿用场景曝光与显示变换，覆盖材质并关合成和降噪，仅供目审。精确距离、法线数据和稳定遮罩需用专用 EXR 通道或 Cryptomatte。
+
+## 多镜有声审片
+
+在影片根目录准备本地任务 `cut.json`。示例假定 S02 的源帧区间包含第 120 帧。只运行可信本机作业。此格式供工作站交接，尚未连接 Studio 服务。
+
+```json
+{
+  "format": "cineweave.production-job/v1",
+  "workId": "Race",
+  "jobId": "Cut01",
+  "shots": ["shots/S01.json", "shots/S02.json", "shots/S03.json"],
+  "proofs": ["clay", "final"],
+  "audio": [
+    {"shot":"S02","frame":120,"file":"audio/gear.wav","gain":0.7}
+  ]
+}
+```
+
+```powershell
+python -X utf8 $cw produce cut.json --plan
+python -X utf8 $cw produce cut.json
+python -X utf8 $cw board .cw3d/Race/shots --out .cw3d/Race/Cut01.html
+```
+
+- shots 按数组顺序硬切，引用上文的单镜作业，镜号唯一，帧率与尺寸一致，仅支持 PNG。任务里的路径相对任务文件，单镜内路径仍相对各自作业。先用 --plan 检查输入、工具与剪辑区间，不启动渲染。若有 G5，沿用每镜 editorial，并核对完整顺序。默认无额外试帧，指定 proofs 时只取每镜复核帧。
+- audio 可省略。每条单声道或双声道 PCM WAV 从指定镜的 Blender 源帧起播，可跨切点，末尾补静音或截到片长。gain 为线性倍率，默认 1，范围 0–4。48 kHz 采样点由有理数帧率换算。多轨直接相加，预留余量防削波。检查音轨、帧数和时长后仍要全速听看起音与触地，未听到声音时标待听审。
+- 默认输出根为 .cw3d。workId 下 shots 保存各镜版本，jobs/jobId 下 plan.json 冻结输入，progress.json 记录阶段、失败原因与产物指纹，review.mp4 为审片样片。只取本轮成功回执对应文件。失败保留旧输出，排查后同命令续跑，首个失败镜之后的任务保持排队。改声音或剪辑用新 jobId，改单镜还要递增该镜 version。复用已核验的镜头帧，重新合成整片。
+- 独立审阅先打开试帧和样片，按镜记录可见偏差、声音时点和返修范围。用 compare 复验变更镜及其邻镜切点，再决定是否采纳。技术通过只标待审。交接前清理本机路径和敏感错误信息，未收到平台回执不得宣称已回写或发布。
+
+## 逐帧批注与返修
+
+在本地可信作业目录执行。脚本与 cw.py 同目录，另需 Pillow。网页与媒体保存在同一盘，按相对路径读取，输出文件名须未被占用。
+
+```powershell
+$screen = Join-Path (Split-Path $cw) screening.py
+$cut = ".cw3d/Race/jobs/Cut01"
+python -X utf8 $screen $cut --html review.html
+# 打开 review.html，将导出的批注保存到当前目录
+python -X utf8 $screen $cut --notes Race-Cut01-notes.json
+# 复制任务为 cut2.json，改用 Cut02 并只替换需要重做的镜头作业
+python -X utf8 $cw produce cut2.json
+python -X utf8 $screen $cut --notes Race-Cut01-notes.json --against .cw3d/Race/jobs/Cut02 --html compare.html
+```
+
+1. 审片人先全速看样片、听声音。暂停后显示对应 PNG，左右键逐帧跨镜，按镜头按钮或复核帧跳转。在已有试渲图的复核帧，可切换灰模、线框等图层，检查外形和材质。近黑、近白指全帧灰度均 ≤4 或 ≥251，连续同画面指同镜至少三帧解码 RGB 一致。逐一确认是否为有意处理。声音标记只代表计划起点。
+2. 在问题帧添加画面或声音批注，写明偏差和期望。关闭前导出 JSON。批注绑定原任务、计划、样片和各镜回执。再次传入 --notes 可恢复。报告中 timeline 从零开始，frame 为 Blender 源帧，check 为前后各两帧且不跨镜。核对邻镜首尾帧和声音衔接。
+3. 画面返修递增该镜版本，声音调整可沿用全部画面。两者均使用新 jobId。对照要求同一作品、相同镜序、时长、源帧范围、尺寸、帧率、试渲模式与复核帧。改剪后另做整片初审。
+4. 查看 unexpected 中未指定却发生变化的镜头或混音计划，检查 version_not_advanced 和批注帧 pixels_changed。比较范围按镜计算，声音批注按整条混音计划复核，音频可跨镜。播放时选择版本，暂停后同帧对照。报告反映导入时的批注，新增或删除后重新导出再运行。原图像素变化和混音计划变化均无法证明问题已修好，仍需独立听看。脚本不改作业状态，不代签 G7。
+
 ## 可选预算与审阅数据
 
 - max_glb_triangles 由交付目标决定。按 cast 各条目的原始 GLB 三角原语之和检查，不计底场、修改器结果或场景实例。若含其他原语模式则无法套用这一预算。未指定时不限制。

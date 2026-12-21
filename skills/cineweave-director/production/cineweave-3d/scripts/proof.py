@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-MODES = ("wireframe", "clay", "final")
+MODES = ("wireframe", "clay", "final", "depth", "normal", "object_id")
 
 
 def read(path):

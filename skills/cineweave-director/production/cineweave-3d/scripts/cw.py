@@ -316,8 +316,7 @@ def run(a):
     ):
         raise ValueError("Inputs, software or settings changed. Use a new version.")
     if a.plan:
-        print(json.dumps(lock, indent=2, ensure_ascii=False))
-        return
+        return lock
     dest.mkdir(parents=True, exist_ok=True)
     token = dest / "busy"
     with token.open("x") as f:
@@ -490,6 +489,7 @@ if __name__ == "__main__":
         "procedural": script("procedural", "layout.py"),
         "board": HERE / "board.py",
         "compare": HERE / "proof.py",
+        "produce": HERE / "production.py",
         "timeline": HERE / "timeline.py",
         "catalog": script("asset-library", "catalog.py"),
         "tripo": script("tripo", "plan.py"),
@@ -501,7 +501,7 @@ if __name__ == "__main__":
             )
         )
     parser = argparse.ArgumentParser(
-        description="Run a locked 3D shot. Also: cw.py {catalog,timeline,tripo,board,compare,houdini,fx,procedural} --help"
+        description="Run a locked 3D shot. Also: cw.py {produce,catalog,timeline,tripo,board,compare,houdini,fx,procedural} --help"
     )
     parser.add_argument("job", type=Path)
     parser.add_argument("--out", type=Path, default=Path(".cw3d"))
@@ -511,4 +511,7 @@ if __name__ == "__main__":
     action.add_argument("--stage", action="store_true")
     action.add_argument("--proof", nargs="+", choices=proof.MODES, help="Capture PNG diagnostics only")
     parser.add_argument("--at", nargs="+", type=int, help="Exact proof frames (default: review set)")
-    run(parser.parse_args())
+    args = parser.parse_args()
+    result = run(args)
+    if args.plan:
+        print(json.dumps(result, indent=2, ensure_ascii=False))

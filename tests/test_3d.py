@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 
 from PIL import Image
@@ -29,9 +30,9 @@ class Pipeline(unittest.TestCase):
         self.root = Path(tmp.name) / "三维 test"
         self.root.mkdir()
 
-    def cli(self, *args, code=0):
+    def cli(self, *args, code=0, script=CLI):
         r = subprocess.run(
-            [sys.executable, "-X", "utf8", CLI, *args],
+            [sys.executable, "-X", "utf8", script, *args],
             cwd=self.root,
             encoding="utf8",
             capture_output=True,
@@ -254,14 +255,15 @@ class Pipeline(unittest.TestCase):
             fx={"cues": [{"id": "hit", "at": 5, "duration": 1, "kind": "contact"}]},
         )
         self.job(**cfg)
-        self.cli("job.json", "--proof", "wireframe", "final", "clay", "--at", "2")
+        modes = ("wireframe", "final", "clay", "depth", "normal", "object_id")
+        self.cli("job.json", "--proof", *modes, "--at", "2")
         shot = self.root / ".cw3d/PROBE"
         first = shot / "v001"
         self.assertFalse((first / "frames").exists())
         self.assertFalse((first / "review.mp4").exists())
         self.assertEqual(read(first / "status.json")["phase"], "staged")
         images = list(first.glob("proofs/*/*.png"))
-        self.assertEqual(len(images), 3)
+        self.assertEqual(len(images), len(modes))
         pixels = set()
         for path in images:
             receipt = read(path.with_suffix(".json"))
@@ -269,10 +271,10 @@ class Pipeline(unittest.TestCase):
             self.assertEqual(receipt["capture"]["seed"], 17)
             with Image.open(path) as im:
                 pixels.add(im.convert("RGB").tobytes())
-        self.assertEqual(len(pixels), 3)
+        self.assertEqual(len(pixels), len(modes))
         self.cli("board", ".cw3d", "--out", "index.html")
         page = (self.root / "index.html").read_text("utf8")
-        for mode in ("wireframe", "clay", "final"):
+        for mode in modes:
             self.assertIn(f"proofs/{mode}/000002.png", page)
 
         self.job(**cfg, version="v002")
@@ -292,6 +294,108 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(diff["capture_changes"]["camera"], ["Front", "Left"])
         (first / "proofs/clay/000002.png").write_bytes(b"bad")
         self.assertIn("Invalid proof", self.cli("compare", first, shot / "v002", *args, code=2))
+
+    @unittest.skipUnless(os.environ.get("CW_BLENDER") and shutil.which("ffmpeg")
+                         and shutil.which("ffprobe"), "requires Blender and FFmpeg")
+    def test_production(self):
+        for shot in ("A", "B"):
+            self.job(id=shot, start=6, end=8, review_frames=[], samples=1)
+            self.write(shot + ".json", read(self.root / "job.json"))
+        with wave.open(str(self.root / "hit.wav"), "wb") as w:
+            w.setparams((1, 2, 48000, 0, "NONE", "PCM"))
+            w.writeframes(b"\x00\x20" * 1200)
+        doc = dict(format="cineweave.production-job/v1", workId="Film", jobId="Cut1",
+                   shots=["A.json", "B.json"],
+                   audio=[dict(shot="B", frame=7, file="hit.wav")])
+        self.write("cut.json", doc)
+        plan = json.loads(self.cli("produce", "cut.json", "--plan"))
+        self.assertEqual(plan["audio"][0]["sample"], 8000)
+        self.assertFalse((self.root / ".cw3d").exists())
+        self.cli("produce", "cut.json")
+        base = self.root / ".cw3d/Film"
+        folder = base / "jobs/Cut1"
+        result = read(folder / "progress.json")
+        self.assertEqual(result["phase"], "needs_visual_review")
+        self.assertEqual(result["movie"]["audio_tracks"], 1)
+        pcm = subprocess.check_output(["ffmpeg", "-v", "error", "-i", folder / "review.mp4",
+                                       "-f", "s16le", "-ac", "1", "-"])
+        import array
+        samples = array.array("h", pcm)
+        self.assertLess(max(map(abs, samples[:7500])), 100)
+        self.assertGreater(max(map(abs, samples[8100:9000])), 1000)
+
+        def screen(*args, code=0):
+            return self.cli(folder, *args, code=code, script=CLI.with_name("screening.py"))
+
+        report = json.loads(screen("--html", "初审.html"))
+        self.assertEqual(report["shots"][1]["start"], 3)
+        self.assertEqual(report["shots"][1]["first"], 6)
+        self.assertEqual(report["verdict"], "needs_visual_review")
+        self.assertNotIn(str(self.root), (self.root / "初审.html").read_text("utf8"))
+        screen("--html", "初审.html", code=1)
+        issue = dict(shot="B", frame=7, kind="audio", text="延迟一帧 </script>")
+        notes = dict(format="cineweave.screening-notes/v1", cut=report["cut"], issues=[issue])
+        self.write("notes.json", notes)
+        args = ["--notes", "notes.json"]
+        checked = json.loads(screen(*args, "--html", "批注.html"))
+        self.assertEqual(checked["issues"][0]["timeline"], 4)
+        self.assertEqual(checked["issues"][0]["check"], [6, 8])
+        self.assertNotIn(issue["text"], (self.root / "批注.html").read_text("utf8"))
+        self.write("notes.json", notes | {"cut": report["cut"] | {"jobId": "Cut0"}})
+        self.assertIn("Stale", screen(*args, code=1))
+        self.write("notes.json", notes | {"issues": [issue | {"frame": 9}]})
+        self.assertIn("source frame", screen(*args, code=1))
+        self.assertEqual(read(folder / "progress.json"), result)
+        keep = base / "shots/A/v001/frames/000006.png"
+        before = keep.stat().st_mtime_ns
+        bad = base / "shots/B/v001/frames/000007.png"
+        bad.write_bytes(b"bad")
+        self.assertIn("Frame mismatch", screen(code=1))
+        self.cli("produce", "cut.json")
+        with Image.open(bad) as im:
+            im.verify()
+        self.assertEqual(keep.stat().st_mtime_ns, before)
+        doc["audio"][0]["frame"] = 8
+        self.write("cut.json", doc)
+        self.assertIn("new jobId", self.cli("produce", "cut.json", code=1))
+        doc["jobId"] = "Cut2"
+        self.write("cut.json", doc)
+        self.cli("produce", "cut.json")
+        # A repaired PNG may have new metadata. Bind the review to the recovered cut.
+        notes["cut"] = json.loads(screen())["cut"]
+        self.write("notes.json", notes)
+        args.extend(["--against", base / "jobs/Cut2"])
+        revised = json.loads(screen(*args))["revision"]
+        self.assertTrue(revised["audio_plan_changed"])
+        self.assertEqual(revised["unchanged"], ["A", "B"])
+        self.assertEqual(revised["unexpected"], [])
+        issue["kind"] = "picture"
+        self.write("notes.json", notes)
+        review = json.loads(screen(*args))
+        self.assertEqual(review["revision"]["unexpected"], ["audio mix"])
+        self.assertEqual(review["revision"]["version_not_advanced"], ["B"])
+        self.assertFalse(review["issues"][0]["pixels_changed"])
+        doc["audio"][0]["frame"] = 9
+        self.write("cut.json", doc)
+        self.assertIn("outside shot", self.cli("produce", "cut.json", "--plan", code=1))
+
+    def test_screening_candidates(self):
+        from PIL.PngImagePlugin import PngInfo
+        paths = []
+        for i, gray in enumerate([0, 4, 10, 10, 10, 251, 255]):
+            path = self.root / f"{i}.png"
+            meta = PngInfo()
+            meta.add_text("frame", str(i))
+            Image.new("RGB", (4, 4), (gray,) * 3).save(path, pnginfo=meta)
+            paths.append(str(path))
+        script = (
+            "import screening,json,sys; "
+            "print(json.dumps(screening.scan([(p,None) for p in sys.argv[1:]], "
+            "dict(shot='A',source_start=11),(4,4))[1]))"
+        )
+        data = subprocess.check_output([sys.executable, "-B", "-c", script, *paths], cwd=CLI.parent)
+        self.assertEqual([(f["kind"], f["frame"], f["last"]) for f in json.loads(data)],
+                         [("black", 11, 12), ("hold", 13, 15), ("white", 16, 17)])
 
     def test_timeline(self):
         self.write(

@@ -16,6 +16,10 @@
 
 例如，要求“沿用现有分镜，用 Blender 预演机甲落地，触地后保持 6 帧再点火，给我接触帧和整段视频”。导演按镜号复用资产、核对剪辑时点，读取已有缓存，交付试片并标注未完成的效果。
 
+多镜头可按[多镜有声审片](skills/cineweave-director/production/cineweave-3d/references/jobs.md#多镜有声审片)顺排本地 PNG 镜头，在指定帧放置 WAV 音效。先用 `cw.py produce cut.json --plan` 核对时间，再执行渲染与合片。
+
+成片可用 [离线审片台](skills/cineweave-director/production/cineweave-3d/references/jobs.md#逐帧批注与返修) 播放、逐帧查看源图、导出批注。返修后并排查看同帧，核对未指定的镜头和声音计划。
+
 ## 开始创作
 
 要完整交付，可直接提出“开发一部短片并生成全套提示词”。[短片创作流程](skills/cineweave-director/references/optional/short-film-creation.md)统一叙事、视觉开发、导演摄影、配音和剪辑；[完整样例《图尽》](skills/cineweave-director/references/optional/adaptation-example.md)展示每项可复制稿，不用自行补齐被省略的镜头。

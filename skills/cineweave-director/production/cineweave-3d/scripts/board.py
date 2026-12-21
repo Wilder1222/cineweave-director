@@ -107,7 +107,8 @@ for f in receipts:
             except (OSError, ValueError, KeyError, TypeError):
                 issues.append(e(f"{c['id']} {c['version']} · {mode} {num} 试帧或回执异常"))
                 continue
-            name = {"wireframe": "线框", "clay": "灰模", "final": "原材质"}[mode]
+            name = {"wireframe": "线框", "clay": "灰模", "final": "原材质",
+                    "depth": "相机深度", "normal": "世界法线", "object_id": "物体分色"}[mode]
             label = e(f"{name} · {capture['camera']}")
             rows.setdefault(num, []).append(
                 f'<div><a href="{url(src)}"><img loading="lazy" src="{url(src)}" alt="{label}">{label}</a>'

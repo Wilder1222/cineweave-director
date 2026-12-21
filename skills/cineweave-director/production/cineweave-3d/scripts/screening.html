@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; media-src 'self' file:">
+<title>CineWeave · 整片审阅</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101215;color:#edf0f3;font:14px/1.55 system-ui,sans-serif;--mint:#9fedcd;--edge:#303439;--muted:#c0c7d0}
+header,main{max-width:1550px;margin:auto;padding:20px 4vw}
+header,.row,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--edge)}
+header strong{letter-spacing:.12em;font-size:13px;color:var(--mint)}
+header span:last-child,.push{margin-left:auto}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:26px;padding-top:30px}
+section,aside{min-width:0}
+aside{background:#191c20;border:1px solid var(--edge);border-radius:13px;padding:18px;align-self:start}
+h1,h2,p,figure{margin:0}
+h1{font-size:20px;line-height:1.4;overflow-wrap:anywhere}
+h2{font-size:15px;margin:18px 0 10px}
+p,small,figcaption,header span{color:var(--muted)}
+p{font-size:13px;margin-top:8px}
+code,output,figcaption{font:13px/1.6 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+output{color:var(--mint)}
+button,select,textarea{color:#edf0f3;font:inherit;background:#272b31;border:1px solid #393e46;border-radius:7px;padding:8px 12px;cursor:pointer}
+button:hover,button[aria-pressed=true]{color:var(--mint);border-color:var(--mint)}
+.primary,.primary:hover{background:#9fedcd;color:#081910;font-weight:650;border-color:transparent}
+#stage{margin:17px 0 12px;display:flex;gap:8px}
+figure{flex:1;min-width:0}
+img,video{width:100%;display:block;border-radius:8px;background:#050607;object-fit:contain}
+[hidden]{display:none!important}
+figcaption{padding-top:4px}
+input{width:100%;accent-color:var(--mint);cursor:pointer;margin:8px 0 12px}
+#rail{display:flex;gap:8px;overflow:auto;padding:2px}
+#rail button{min-width:106px;padding:5px;text-align:left;font-family:monospace;overflow-wrap:anywhere}
+#rail img{margin-bottom:5px;max-height:92px;object-fit:cover;border-radius:4px}
+textarea{width:100%;resize:vertical;cursor:text;margin:12px 0 6px;background:#101215}
+textarea::placeholder{color:#bbc1cb;opacity:1}
+hr{border:0;border-top:1px solid var(--edge);margin:18px 0}
+#list .row{flex-wrap:nowrap;align-items:start;margin:8px 0}
+#list .jump{flex:1;text-align:left;overflow-wrap:anywhere}
+#list .jump:first-line{color:var(--mint)}
+#markers button{font-size:12px;padding:6px 9px}
+#scope,#status{color:#ffcc91;overflow-wrap:anywhere}
+#export{width:100%;margin-top:14px}
+@media(max-width:900px){main{grid-template-columns:1fr;gap:16px;padding-top:18px}#stage{flex-wrap:wrap}figure{flex-basis:100%}header{padding-block:14px}button{padding:8px 10px}}
+</style>
+<header><strong>CINEWEAVE</strong><span>整片审阅</span><span>● 待人工复核</span></header>
+<main>
+<section>
+<div class="row"><h1 id="title"></h1><code class="push" id="spec"></code></div>
+<div id="stage"></div>
+<nav><button class="primary" id="play">播放</button><button id="prev" aria-label="上一帧">←</button><button id="next" aria-label="下一帧">→</button>
+<select hidden id="mix" aria-label="播放版本"></select>
+<select hidden id="pass" aria-label="复核图层"><option value="">源图</option></select>
+<output id="time" class="push"></output></nav>
+<input type="range" min="0" step="1" value="0" id="seek" aria-label="时间线">
+<div id="rail"></div>
+<p>空格播放或暂停，方向键逐帧。暂停显示源图。声音标记来自混音计划，需全速听审。</p>
+<h2>复核帧与声音</h2>
+<div class="row" id="markers"></div>
+<p id="scope"></p>
+</section>
+<aside>
+<div class="row"><b id="location"></b><select class="push" id="kind" aria-label="批注类型"><option value="picture">画面</option><option value="audio">声音</option></select></div>
+<p id="hint">输入时自动暂停，批注绑定当前源帧。</p>
+<form id="form">
+<textarea required rows="3" maxlength="1000" aria-label="批注" placeholder="看到了什么？希望如何调整？"></textarea>
+<div class="row"><button class="primary">添加批注</button><small id="counter" class="push"></small></div>
+</form>
+<hr>
+<div id="list"></div>
+<button id="export">导出批注 JSON</button>
+<p id="status" role="status"></p>
+<p>批注仅保存在本页内存。关闭前请导出，交接前检查文字中的个人信息。</p>
+</aside>
+</main>
+<script>
+"use strict";
+const {report:r,sources} = /*SCREENING_DATA*/;
+const $ = id => document.getElementById(id);
+const make = (tag, text) => { const el=document.createElement(tag); if(text!=null) el.textContent=text; return el };
+const pad = (i,n=6) => (i<0?"-":"")+String(Math.abs(i)).padStart(i<0?n-1:n,"0");
+const [numerator,denominator=1] = r.fps.split("/").map(Number);
+const fps=numerator/denominator, cuts=r.revision?[r,r.revision]:[r];
+const issues=r.issues, note=document.querySelector("textarea");
+let pos=0, active=0, rowIndex=-1, playing=false, dirty=false;
+const source = (i,s,f,mode="") => sources[i].shots+"/"+s.shot+"/"+s.version
+  +(mode?"/proofs/"+mode+"/":"/frames/")+pad(f)+".png";
+const layers={final:"原材质",clay:"灰模",wireframe:"线框",depth:"深度",normal:"世界法线",object_id:"物体分色"};
+for(const mode of r.proofs) $("pass").add(new Option(layers[mode],mode));
+$("pass").onchange=()=>draw(pos);
+const at = (s,f) => s.start+f-s.first;
+const frame = s => pos-s.start+s.first;
+const jump = (label, n) => {
+  const b=make("button",label);
+  b.onclick=()=>seek(n);
+  return b;
+};
+$("title").textContent=r.cut.workId+"  /  "+cuts.map(c=>c.cut.jobId).join(" → ");
+$("spec").textContent=r.frames+" 帧 · "+r.fps+" fps";
+$("seek").max=r.frames-1;
+const panels=cuts.map((c,i)=>{
+  const fig=make("figure"), img=make("img"), video=make("video"), cap=make("figcaption");
+  img.onerror=()=>{ $("status").textContent="源帧加载失败，请核对本地媒体路径。" };
+  video.src=sources[i].movie;
+  video.preload="metadata";
+  video.playsInline=true;
+  video.hidden=true;
+  video.onended=()=>seek(r.frames-1);
+  video.onerror=()=>{ $("status").textContent="无法播放样片，请核对本地文件和浏览器格式支持。" };
+  fig.append(img,video,cap);
+  $("stage").append(fig);
+  $("mix").add(new Option(c.cut.jobId,i));
+  return {img,video,cap};
+});
+if(r.revision){
+  $("mix").hidden=false;
+  $("mix").onchange=()=>{ seek(pos); active=Number($("mix").value); draw(pos) };
+  $("hint").textContent="左右或上下依次为原版、返修版。批注绑定原版，播放时只显示所选版本。";
+  const v=r.revision, names=a=>a.join("、")||"无";
+  $("scope").textContent="变更镜头 "+names(v.changed)+"　复用 "+names(v.unchanged)+"　范围外 "+names(v.unexpected)
+    +"　版本未递增 "+names(v.version_not_advanced)+"　混音计划"+(v.audio_plan_changed?"有变更":"未变更")+"。范围按导入时的批注计算。";
+}
+const tiles=r.shots.map(s=>{
+  const b=jump(s.shot+" · "+(s.end-s.start)+"f",s.start), img=make("img");
+  img.src=source(0,s,Math.floor((s.first+s.last)/2));
+  img.alt="";
+  b.prepend(img);
+  b.style.flexGrow=s.end-s.start;
+  $("rail").append(b);
+  return b;
+});
+function markers(s){
+  const box=$("markers");
+  box.replaceChildren(...s.review.map(f=>jump("帧 "+f,at(s,f))));
+  const names={hold:"连续同画面",black:"近黑",white:"近白"};
+  cuts.forEach(c=>{
+    const prefix=r.revision?c.cut.jobId+" · ":"";
+    c.cues.forEach((a,i)=>{
+      if(a.shot===s.shot) box.append(jump(prefix+"音效 "+(i+1)+" · "+a.frame,at(s,a.frame)));
+    });
+    for(const a of c.candidates.filter(a=>a.shot===s.shot))
+      box.append(jump(prefix+names[a.kind]+" "+a.frame+"–"+a.last,at(s,a.frame)));
+  });
+}
+function draw(n){
+  pos=Math.min(r.frames-1,Math.max(0,n));
+  const index=r.shots.findIndex(s=>s.end>pos), s=r.shots[index];
+  if(index!==rowIndex){
+    rowIndex=index;
+    tiles.forEach((t,i)=>t.setAttribute("aria-pressed",i===index));
+    markers(s);
+  }
+  $("seek").value=pos;
+  $("pass").hidden=playing||!r.proofs.length||!s.review.includes(frame(s));
+  if($("pass").hidden) $("pass").value="";
+  const mode=$("pass").value;
+  $("location").textContent=s.shot+" · 源帧 "+frame(s);
+  $("time").textContent=(pos/fps).toFixed(3)+" s  /  "+(r.frames/fps).toFixed(3)+" s";
+  panels.forEach(({video,img,cap},i)=>{
+    const row=cuts[i].shots[index];
+    video.hidden=!playing||active!==i;
+    img.hidden=playing;
+    cap.parentElement.hidden=playing&&active!==i;
+    if(!playing) img.src=source(i,row,frame(row),mode);
+    cap.textContent=cuts[i].cut.jobId+"  /  "+row.shot+" "+row.version+"  ·  F"+pad(frame(row))
+      +(mode?" · "+layers[mode]:"");
+    img.alt=cap.textContent;
+  });
+  $("play").textContent=playing?"暂停":"播放";
+}
+function seek(n){
+  playing=false;
+  panels[active].video.pause();
+  draw(n);
+}
+function tick(){
+  if(!playing) return;
+  draw(Math.floor(panels[active].video.currentTime*fps));
+  requestAnimationFrame(tick);
+}
+$("play").onclick=()=>{
+  if(playing) return seek(pos);
+  const video=panels[active].video;
+  video.currentTime=pos===r.frames-1?0:pos/fps;
+  playing=true;
+  video.play().catch(e=>{if(e.name!=="AbortError"){seek(pos);$("status").textContent="播放失败，请检查样片。"}});
+  tick();
+};
+$("seek").oninput=e=>seek(Number(e.target.value));
+$("prev").onclick=()=>seek(pos-1);
+$("next").onclick=()=>seek(pos+1);
+document.onkeydown=e=>{
+  if(e.target.matches("textarea,select,input")||e.altKey||e.ctrlKey||e.metaKey) return;
+  const key={"ArrowLeft":"prev","ArrowRight":"next"," ":"play"}[e.key];
+  if(key){ e.preventDefault(); $(key).click() }
+};
+function list(){
+  $("counter").textContent=issues.length+" 条批注";
+  $("list").replaceChildren();
+  if(!issues.length) $("list").append(make("p","暂无批注"));
+  issues.forEach((a,i)=>{
+    const s=r.shots.find(s=>s.shot===a.shot);
+    const line=make("div"), b=jump(a.shot+" · "+a.frame+" · "+(a.kind==="picture"?"画面":"声音"),at(s,a.frame));
+    b.onclick=()=>{ $("pass").value=""; seek(at(s,a.frame)) };
+    line.className="row";
+    b.className="jump";
+    b.append(make("br"),make("span",a.text));
+    if("pixels_changed" in a) b.append(make("br"),make("small",a.pixels_changed?"该帧像素有变更":"该帧像素未变"));
+    const del=make("button","×");
+    del.setAttribute("aria-label","删除批注");
+    del.onclick=()=>{ issues.splice(i,1); dirty=true; list() };
+    line.append(b,del);
+    $("list").append(line);
+  });
+}
+note.onfocus=()=>seek(pos);
+$("form").onsubmit=e=>{
+  e.preventDefault();
+  if(!note.value.trim()) return;
+  const s=r.shots[rowIndex];
+  issues.push({shot:s.shot,frame:frame(s),kind:$("kind").value,text:note.value.trim()});
+  note.value="";
+  dirty=true;
+  list();
+};
+$("export").onclick=()=>{
+  const data={format:"cineweave.screening-notes/v1",cut:r.cut,issues:issues.map(({shot,frame,kind,text})=>({shot,frame,kind,text}))};
+  const link=make("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  link.download=r.cut.workId+"-"+r.cut.jobId+"-notes.json";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  dirty=false;
+};
+window.onbeforeunload=e=>{ if(dirty||note.value){ e.preventDefault(); e.returnValue=true } };
+draw(0);
+list();
+</script>
+</html>
