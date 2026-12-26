@@ -76,10 +76,10 @@
 
 ## 安装与使用
 
-CineWeave Director 3.5.0 使用统一入口 `$cineweave-director`。按版本标签安装，三维工具已随包提供。
+CineWeave Director 3.5.1 使用统一入口 `$cineweave-director`。按版本标签安装，三维工具已随包提供。
 
 ```bash
-codex plugin marketplace add Wilder1222/cineweave-director --ref v3.5.0
+codex plugin marketplace add Wilder1222/cineweave-director --ref v3.5.1
 codex plugin add cineweave-director@cineweave-director
 ```
 
