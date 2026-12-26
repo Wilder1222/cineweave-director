@@ -1374,11 +1374,17 @@ export async function validateStudioShotDesign(task, {shotId,currentInput,bindin
   if(!checkTaskFreshness(task,currentInput).valid)throw Error('SOURCE_STALE');
   const shot=task.shots.find(x=>x.shotId===shotId);
   if(!shot?.design)throw Error('SHOT_DESIGN_REQUIRED');
+  // A modern frozen shot's explicit cast is authoritative for that shot, not
+  // the whole scene. Legacy shots without an explicit cast retain scene scope.
+  const frozenCast=task.sourceInput.structure?.shots.find(s=>s.id===shotId)?.content.spec?.cast;
+  const allowedShotCast=Array.isArray(frozenCast)?new Set(frozenCast):null;
   const root=resolve(scriptDirectory,'../skills/cineweave-director/resources/contracts/schemas');
   const checks=[['shot-spec',shot.design]];const seen=new Set(),linked=[];
   for(const entry of bindings){
    const cast=task.sourceRefs.cast.find(x=>x.instance.id===entry.studioInstanceId);
-   if(!cast||seen.has(entry.studioInstanceId))throw Error('CAST_BINDING_SCOPE_MISMATCH');seen.add(entry.studioInstanceId);
+   if(!cast||seen.has(entry.studioInstanceId))throw Error('CAST_BINDING_SCOPE_MISMATCH');
+   if(allowedShotCast&&!allowedShotCast.has(entry.studioInstanceId))throw Error('SHOT_CAST_BINDING_SCOPE_MISMATCH');
+   seen.add(entry.studioInstanceId);
    const {document,characterSpec,appearanceState,revision}=entry;
    if(!Number.isSafeInteger(revision)||revision<1)throw Error('BINDING_REVISION_REQUIRED');
    checks.push(['character-binding',document],['character-spec',characterSpec],['character-appearance-state',appearanceState]);
@@ -1391,6 +1397,7 @@ export async function validateStudioShotDesign(task, {shotId,currentInput,bindin
    if(!shot.design.bindings.characters.some(x=>deepEqual(x,ref)))throw Error('SHOT_BINDING_REFERENCE_MISMATCH');
    linked.push({studioInstanceId:entry.studioInstanceId,sourceFingerprint:task.sourceFingerprint,studio:structuredClone(cast),director:ref,characterSpecRef:ch,appearanceStateRef:ap});
   }
+  if(allowedShotCast&&seen.size!==allowedShotCast.size)throw Error('SHOT_CAST_BINDINGS_INCOMPLETE');
   if(bindings.length!==shot.design.bindings.characters.length)throw Error('UNRESOLVED_SHOT_CHARACTER_BINDINGS');
   for(const [name,payload] of checks){const r=await validatePayload(resolve(root,name+'.schema.json'),payload);errors.push(...r.errors.map(e=>name+': '+e));unverified.push(...r.unverified);}
   return {valid:errors.length===0,errors,unverified,sourceBindings:linked,taskId:task.taskId,taskRevision:task.revision,sourceFingerprint:task.sourceFingerprint,shotId,shotRevision:shot.revision,designSha256:shot.designSha256,generationStatus:'NOT_EXECUTED',productionReady:false};

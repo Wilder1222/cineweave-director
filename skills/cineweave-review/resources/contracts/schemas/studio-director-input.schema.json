@@ -311,6 +311,66 @@
           }
         }
       }
+    },
+    "structure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scene",
+        "episode",
+        "shots"
+      ],
+      "properties": {
+        "scene": {
+          "$ref": "#/$defs/structuredSource"
+        },
+        "episode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/structuredSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shots": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/structuredSource"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "structuredSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version",
+        "sha256",
+        "content"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,159}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "content": {
+          "type": "object"
+        }
+      }
     }
   }
 }
