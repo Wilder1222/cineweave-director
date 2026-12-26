@@ -476,12 +476,12 @@
     {
       "schema": "schemas/studio-director-input.schema.json",
       "purpose": "cineweave.director-input/v1 外部来源输入；须由适配器验证来源完整性。",
-      "schemaSha256": "sha256:b9ee02e0c687cc158f4b8bf7bd48068fae032d11b2bb8f996fd8b54ce93215d9"
+      "schemaSha256": "sha256:4420867221ecaafac0a0f2f5aea81632952c9b8d70d5bbc530c73b0e6f1993f4"
     },
     {
       "schema": "schemas/studio-shot-task.schema.json",
       "purpose": "cineweave.studio-shot-task/v1 导演待创作任务与逐镜引用追踪。",
-      "schemaSha256": "sha256:d4d9ca7c7fa970162853cf22b8c4af1d95731ffaf3ed9ed716ba2b9019e5dd4f"
+      "schemaSha256": "sha256:3e7a707c635732ff16269fe5bac11f65c55d3dacf256f424db642e639154f4b4"
     },
     {
       "schema": "schemas/common.schema.json",

@@ -1,0 +1,535 @@
+{
+  "schema": "cineweave.director-input/v1",
+  "project_id": "f24dd84f-c70f-451c-8ba4-15c60c7b50ef",
+  "handoff": {
+    "id": "852fd401c3927a76d62fc129debc25df6d20445f47d7da9f256dfb629dc125c3",
+    "sha256": "88b8f330150bcc6fd634662699fc1c93b3c81290ff606b8335650676daf4d3dd"
+  },
+  "scene": {
+    "id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+    "version": 1,
+    "sha256": "e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513"
+  },
+  "title": "灯房",
+  "cast": [],
+  "structure": {
+    "scene": {
+      "id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+      "version": 1,
+      "sha256": "e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513",
+      "content": {
+        "title": "灯房",
+        "body": "窗外光线逐渐变亮。",
+        "aliases": [],
+        "fields": {},
+        "sources": [
+          {
+            "kind": "note",
+            "text": "[FIXTURE] Synthetic workshop content.",
+            "origin": "user",
+            "url": ""
+          },
+          {
+            "kind": "item",
+            "item_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+            "version": 1,
+            "sha256": "7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373"
+          }
+        ],
+        "audience": "author",
+        "known_by": [],
+        "known_from": null,
+        "reader_from": null,
+        "story_order": null,
+        "valid_from": null,
+        "valid_to": null,
+        "spec": {
+          "episode_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7"
+        }
+      }
+    },
+    "episode": {
+      "id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+      "version": 1,
+      "sha256": "7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373",
+      "content": {
+        "title": "第一集",
+        "body": "清晨排练",
+        "aliases": [],
+        "fields": {},
+        "sources": [
+          {
+            "kind": "note",
+            "text": "[FIXTURE] Synthetic workshop content.",
+            "origin": "user",
+            "url": ""
+          }
+        ],
+        "audience": "author",
+        "known_by": [],
+        "known_from": null,
+        "reader_from": null,
+        "story_order": null,
+        "valid_from": null,
+        "valid_to": null,
+        "spec": {
+          "number": 1,
+          "goal": "整理灯房",
+          "entry_state": "晨光暗淡",
+          "exit_state": "三盏灯点亮",
+          "scene_ids": []
+        }
+      }
+    },
+    "shots": [
+      {
+        "id": "f02079d7b0f80c0b9c2c2f2e9c5cfa656dbd180d04c9d5005393699f8db74a71",
+        "version": 1,
+        "sha256": "319c97de808f740a5aa2281d4a63a3c5b94b5883639e2d0d5c51f4153aa33ea9",
+        "content": {
+          "title": "镜头 1",
+          "body": "光线落在工作台",
+          "aliases": [],
+          "fields": {},
+          "sources": [
+            {
+              "kind": "note",
+              "text": "[FIXTURE] Synthetic workshop content.",
+              "origin": "user",
+              "url": ""
+            },
+            {
+              "kind": "item",
+              "item_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+              "version": 1,
+              "sha256": "7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373"
+            },
+            {
+              "kind": "item",
+              "item_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+              "version": 1,
+              "sha256": "e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513"
+            },
+            {
+              "kind": "story",
+              "item_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+              "version": 1,
+              "paragraph": 1,
+              "quote": "窗外光线逐渐变亮。"
+            }
+          ],
+          "audience": "author",
+          "known_by": [],
+          "known_from": null,
+          "reader_from": null,
+          "story_order": null,
+          "valid_from": null,
+          "valid_to": null,
+          "spec": {
+            "episode_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+            "scene_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+            "number": 1,
+            "duration_ms": 2000,
+            "cast": [],
+            "framing": "远景",
+            "camera": "固定",
+            "action": "抬起窗帘",
+            "dialogue": "",
+            "source_paragraphs": [
+              1
+            ]
+          }
+        }
+      },
+      {
+        "id": "7e598fda2459c167555f4ca5bc3fdd7afd55668b9e6f2d7c557b3a3822fff201",
+        "version": 1,
+        "sha256": "26cb5f167880beb84ae459a46cb5e937724cd0687308bec0691f057158b2b259",
+        "content": {
+          "title": "镜头 2",
+          "body": "桌上三盏灯",
+          "aliases": [],
+          "fields": {},
+          "sources": [
+            {
+              "kind": "note",
+              "text": "[FIXTURE] Synthetic workshop content.",
+              "origin": "user",
+              "url": ""
+            },
+            {
+              "kind": "item",
+              "item_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+              "version": 1,
+              "sha256": "7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373"
+            },
+            {
+              "kind": "item",
+              "item_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+              "version": 1,
+              "sha256": "e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513"
+            },
+            {
+              "kind": "story",
+              "item_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+              "version": 1,
+              "paragraph": 1,
+              "quote": "窗外光线逐渐变亮。"
+            }
+          ],
+          "audience": "author",
+          "known_by": [],
+          "known_from": null,
+          "reader_from": null,
+          "story_order": null,
+          "valid_from": null,
+          "valid_to": null,
+          "spec": {
+            "episode_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+            "scene_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+            "number": 2,
+            "duration_ms": 4000,
+            "cast": [],
+            "framing": "中景",
+            "camera": "固定",
+            "action": "停步看向光线",
+            "dialogue": "",
+            "source_paragraphs": [
+              1
+            ]
+          }
+        }
+      },
+      {
+        "id": "8ad5d8bbaa5c46c2aa03ea5e89ad47bc202beb04e73d20db4a7915060690be68",
+        "version": 1,
+        "sha256": "72d2d1beab8bbf6886a541048d4a9985101982c39fd6f27b1d52a7e9c808b40a",
+        "content": {
+          "title": "镜头 3",
+          "body": "灯光照亮纸面",
+          "aliases": [],
+          "fields": {},
+          "sources": [
+            {
+              "kind": "note",
+              "text": "[FIXTURE] Synthetic workshop content.",
+              "origin": "user",
+              "url": ""
+            },
+            {
+              "kind": "item",
+              "item_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+              "version": 1,
+              "sha256": "7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373"
+            },
+            {
+              "kind": "item",
+              "item_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+              "version": 1,
+              "sha256": "e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513"
+            },
+            {
+              "kind": "story",
+              "item_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+              "version": 1,
+              "paragraph": 1,
+              "quote": "窗外光线逐渐变亮。"
+            }
+          ],
+          "audience": "author",
+          "known_by": [],
+          "known_from": null,
+          "reader_from": null,
+          "story_order": null,
+          "valid_from": null,
+          "valid_to": null,
+          "spec": {
+            "episode_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+            "scene_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+            "number": 3,
+            "duration_ms": 3000,
+            "cast": [],
+            "framing": "近景",
+            "camera": "固定",
+            "action": "拿起工作单",
+            "dialogue": "",
+            "source_paragraphs": [
+              1
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "provenance": {
+    "schema": "cineweave.director-provenance/v1",
+    "manifest_json": "{\"format\":\"cineweave-production-handoff\",\"schema_version\":3,\"target_platform\":\"libtv\",\"project\":{\"id\":\"f24dd84f-c70f-451c-8ba4-15c60c7b50ef\",\"title\":\"[FIXTURE] Lantern workshop\",\"kind\":\"film\",\"revision\":1},\"script\":{\"id\":\"51d68e0d-31ba-4d0c-ad1d-34cc2e6ba2e0\",\"kind\":\"script\",\"name\":\"灯房\",\"revision\":2,\"sha256\":\"834e6c076db5fb40c6a2d23f1ac696b345f61ab808234577a0c6cd308dc9aa10\",\"body\":\"窗外光线逐渐变亮。\"},\"script_episode\":{\"episode_id\":\"0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7\",\"revision\":1},\"characters\":[],\"prompt_documents\":[],\"production\":{\"schema\":\"cineweave.casting-handoff/v1\",\"project_id\":\"f24dd84f-c70f-451c-8ba4-15c60c7b50ef\",\"branch\":\"main\",\"timeline\":\"main\",\"canon_revision\":5,\"scene_refs\":[{\"id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"version\":1,\"sha256\":\"e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513\"}],\"scenes\":[{\"scene\":{\"id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"version\":1,\"sha256\":\"e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513\"},\"title\":\"灯房\",\"cast\":[]}],\"sources\":[{\"id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"version\":1,\"sha256\":\"e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513\"},{\"id\":\"0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7\",\"version\":1,\"sha256\":\"7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373\"},{\"id\":\"f02079d7b0f80c0b9c2c2f2e9c5cfa656dbd180d04c9d5005393699f8db74a71\",\"version\":1,\"sha256\":\"319c97de808f740a5aa2281d4a63a3c5b94b5883639e2d0d5c51f4153aa33ea9\"},{\"id\":\"7e598fda2459c167555f4ca5bc3fdd7afd55668b9e6f2d7c557b3a3822fff201\",\"version\":1,\"sha256\":\"26cb5f167880beb84ae459a46cb5e937724cd0687308bec0691f057158b2b259\"},{\"id\":\"8ad5d8bbaa5c46c2aa03ea5e89ad47bc202beb04e73d20db4a7915060690be68\",\"version\":1,\"sha256\":\"72d2d1beab8bbf6886a541048d4a9985101982c39fd6f27b1d52a7e9c808b40a\"}],\"assets\":[],\"extensions\":{\"voice_binding\":null,\"recommendation\":null},\"structure\":{\"shot_refs\":[{\"id\":\"f02079d7b0f80c0b9c2c2f2e9c5cfa656dbd180d04c9d5005393699f8db74a71\",\"version\":1,\"sha256\":\"319c97de808f740a5aa2281d4a63a3c5b94b5883639e2d0d5c51f4153aa33ea9\"},{\"id\":\"7e598fda2459c167555f4ca5bc3fdd7afd55668b9e6f2d7c557b3a3822fff201\",\"version\":1,\"sha256\":\"26cb5f167880beb84ae459a46cb5e937724cd0687308bec0691f057158b2b259\"},{\"id\":\"8ad5d8bbaa5c46c2aa03ea5e89ad47bc202beb04e73d20db4a7915060690be68\",\"version\":1,\"sha256\":\"72d2d1beab8bbf6886a541048d4a9985101982c39fd6f27b1d52a7e9c808b40a\"}],\"scenes\":[{\"scene\":{\"id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"version\":1,\"sha256\":\"e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513\",\"content\":{\"title\":\"灯房\",\"body\":\"窗外光线逐渐变亮。\",\"aliases\":[],\"fields\":{},\"sources\":[{\"kind\":\"note\",\"text\":\"[FIXTURE] Synthetic workshop content.\",\"origin\":\"user\",\"url\":\"\"},{\"kind\":\"item\",\"item_id\":\"0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7\",\"version\":1,\"sha256\":\"7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373\"}],\"audience\":\"author\",\"known_by\":[],\"known_from\":null,\"reader_from\":null,\"story_order\":null,\"valid_from\":null,\"valid_to\":null,\"spec\":{\"episode_id\":\"0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7\"}}},\"episode\":{\"id\":\"0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7\",\"version\":1,\"sha256\":\"7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373\",\"content\":{\"title\":\"第一集\",\"body\":\"清晨排练\",\"aliases\":[],\"fields\":{},\"sources\":[{\"kind\":\"note\",\"text\":\"[FIXTURE] Synthetic workshop content.\",\"origin\":\"user\",\"url\":\"\"}],\"audience\":\"author\",\"known_by\":[],\"known_from\":null,\"reader_from\":null,\"story_order\":null,\"valid_from\":null,\"valid_to\":null,\"spec\":{\"number\":1,\"goal\":\"整理灯房\",\"entry_state\":\"晨光暗淡\",\"exit_state\":\"三盏灯点亮\",\"scene_ids\":[]}}},\"shots\":[{\"id\":\"f02079d7b0f80c0b9c2c2f2e9c5cfa656dbd180d04c9d5005393699f8db74a71\",\"version\":1,\"sha256\":\"319c97de808f740a5aa2281d4a63a3c5b94b5883639e2d0d5c51f4153aa33ea9\",\"content\":{\"title\":\"镜头 1\",\"body\":\"光线落在工作台\",\"aliases\":[],\"fields\":{},\"sources\":[{\"kind\":\"note\",\"text\":\"[FIXTURE] Synthetic workshop content.\",\"origin\":\"user\",\"url\":\"\"},{\"kind\":\"item\",\"item_id\":\"0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7\",\"version\":1,\"sha256\":\"7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373\"},{\"kind\":\"item\",\"item_id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"version\":1,\"sha256\":\"e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513\"},{\"kind\":\"story\",\"item_id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"version\":1,\"paragraph\":1,\"quote\":\"窗外光线逐渐变亮。\"}],\"audience\":\"author\",\"known_by\":[],\"known_from\":null,\"reader_from\":null,\"story_order\":null,\"valid_from\":null,\"valid_to\":null,\"spec\":{\"episode_id\":\"0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7\",\"scene_id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"number\":1,\"duration_ms\":2000,\"cast\":[],\"framing\":\"远景\",\"camera\":\"固定\",\"action\":\"抬起窗帘\",\"dialogue\":\"\",\"source_paragraphs\":[1]}}},{\"id\":\"7e598fda2459c167555f4ca5bc3fdd7afd55668b9e6f2d7c557b3a3822fff201\",\"version\":1,\"sha256\":\"26cb5f167880beb84ae459a46cb5e937724cd0687308bec0691f057158b2b259\",\"content\":{\"title\":\"镜头 2\",\"body\":\"桌上三盏灯\",\"aliases\":[],\"fields\":{},\"sources\":[{\"kind\":\"note\",\"text\":\"[FIXTURE] Synthetic workshop content.\",\"origin\":\"user\",\"url\":\"\"},{\"kind\":\"item\",\"item_id\":\"0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7\",\"version\":1,\"sha256\":\"7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373\"},{\"kind\":\"item\",\"item_id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"version\":1,\"sha256\":\"e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513\"},{\"kind\":\"story\",\"item_id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"version\":1,\"paragraph\":1,\"quote\":\"窗外光线逐渐变亮。\"}],\"audience\":\"author\",\"known_by\":[],\"known_from\":null,\"reader_from\":null,\"story_order\":null,\"valid_from\":null,\"valid_to\":null,\"spec\":{\"episode_id\":\"0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7\",\"scene_id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"number\":2,\"duration_ms\":4000,\"cast\":[],\"framing\":\"中景\",\"camera\":\"固定\",\"action\":\"停步看向光线\",\"dialogue\":\"\",\"source_paragraphs\":[1]}}},{\"id\":\"8ad5d8bbaa5c46c2aa03ea5e89ad47bc202beb04e73d20db4a7915060690be68\",\"version\":1,\"sha256\":\"72d2d1beab8bbf6886a541048d4a9985101982c39fd6f27b1d52a7e9c808b40a\",\"content\":{\"title\":\"镜头 3\",\"body\":\"灯光照亮纸面\",\"aliases\":[],\"fields\":{},\"sources\":[{\"kind\":\"note\",\"text\":\"[FIXTURE] Synthetic workshop content.\",\"origin\":\"user\",\"url\":\"\"},{\"kind\":\"item\",\"item_id\":\"0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7\",\"version\":1,\"sha256\":\"7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373\"},{\"kind\":\"item\",\"item_id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"version\":1,\"sha256\":\"e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513\"},{\"kind\":\"story\",\"item_id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"version\":1,\"paragraph\":1,\"quote\":\"窗外光线逐渐变亮。\"}],\"audience\":\"author\",\"known_by\":[],\"known_from\":null,\"reader_from\":null,\"story_order\":null,\"valid_from\":null,\"valid_to\":null,\"spec\":{\"episode_id\":\"0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7\",\"scene_id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"number\":3,\"duration_ms\":3000,\"cast\":[],\"framing\":\"近景\",\"camera\":\"固定\",\"action\":\"拿起工作单\",\"dialogue\":\"\",\"source_paragraphs\":[1]}}}]}]}},\"source_verification\":{\"media\":[],\"verified_at\":\"2026-12-26T11:44:27.774Z\",\"scope\":\"creation-time-only\"},\"director\":{\"schema\":\"cineweave.director-input/v1\",\"scene_refs\":[{\"id\":\"ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26\",\"version\":1,\"sha256\":\"e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513\"}],\"reuse\":\"production.scenes[].cast\",\"generation_status\":\"NOT_EXECUTED\"},\"assets\":[],\"created_at\":\"2026-12-26T11:44:27.774Z\",\"source\":\"approved-studio-snapshot\",\"video_editing_location\":\"external-libtv-or-xiaoyunque\"}",
+    "story_sources": [
+      {
+        "project_id": "f24dd84f-c70f-451c-8ba4-15c60c7b50ef",
+        "id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+        "version": 1,
+        "sha256": "e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513",
+        "kind": "scene",
+        "content": {
+          "title": "灯房",
+          "body": "窗外光线逐渐变亮。",
+          "aliases": [],
+          "fields": {},
+          "sources": [
+            {
+              "kind": "note",
+              "text": "[FIXTURE] Synthetic workshop content.",
+              "origin": "user",
+              "url": ""
+            },
+            {
+              "kind": "item",
+              "item_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+              "version": 1,
+              "sha256": "7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373"
+            }
+          ],
+          "audience": "author",
+          "known_by": [],
+          "known_from": null,
+          "reader_from": null,
+          "story_order": null,
+          "valid_from": null,
+          "valid_to": null,
+          "spec": {
+            "episode_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7"
+          }
+        }
+      },
+      {
+        "project_id": "f24dd84f-c70f-451c-8ba4-15c60c7b50ef",
+        "id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+        "version": 1,
+        "sha256": "7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373",
+        "kind": "episode",
+        "content": {
+          "title": "第一集",
+          "body": "清晨排练",
+          "aliases": [],
+          "fields": {},
+          "sources": [
+            {
+              "kind": "note",
+              "text": "[FIXTURE] Synthetic workshop content.",
+              "origin": "user",
+              "url": ""
+            }
+          ],
+          "audience": "author",
+          "known_by": [],
+          "known_from": null,
+          "reader_from": null,
+          "story_order": null,
+          "valid_from": null,
+          "valid_to": null,
+          "spec": {
+            "number": 1,
+            "goal": "整理灯房",
+            "entry_state": "晨光暗淡",
+            "exit_state": "三盏灯点亮",
+            "scene_ids": []
+          }
+        }
+      },
+      {
+        "project_id": "f24dd84f-c70f-451c-8ba4-15c60c7b50ef",
+        "id": "f02079d7b0f80c0b9c2c2f2e9c5cfa656dbd180d04c9d5005393699f8db74a71",
+        "version": 1,
+        "sha256": "319c97de808f740a5aa2281d4a63a3c5b94b5883639e2d0d5c51f4153aa33ea9",
+        "kind": "shot",
+        "content": {
+          "title": "镜头 1",
+          "body": "光线落在工作台",
+          "aliases": [],
+          "fields": {},
+          "sources": [
+            {
+              "kind": "note",
+              "text": "[FIXTURE] Synthetic workshop content.",
+              "origin": "user",
+              "url": ""
+            },
+            {
+              "kind": "item",
+              "item_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+              "version": 1,
+              "sha256": "7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373"
+            },
+            {
+              "kind": "item",
+              "item_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+              "version": 1,
+              "sha256": "e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513"
+            },
+            {
+              "kind": "story",
+              "item_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+              "version": 1,
+              "paragraph": 1,
+              "quote": "窗外光线逐渐变亮。"
+            }
+          ],
+          "audience": "author",
+          "known_by": [],
+          "known_from": null,
+          "reader_from": null,
+          "story_order": null,
+          "valid_from": null,
+          "valid_to": null,
+          "spec": {
+            "episode_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+            "scene_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+            "number": 1,
+            "duration_ms": 2000,
+            "cast": [],
+            "framing": "远景",
+            "camera": "固定",
+            "action": "抬起窗帘",
+            "dialogue": "",
+            "source_paragraphs": [
+              1
+            ]
+          }
+        }
+      },
+      {
+        "project_id": "f24dd84f-c70f-451c-8ba4-15c60c7b50ef",
+        "id": "7e598fda2459c167555f4ca5bc3fdd7afd55668b9e6f2d7c557b3a3822fff201",
+        "version": 1,
+        "sha256": "26cb5f167880beb84ae459a46cb5e937724cd0687308bec0691f057158b2b259",
+        "kind": "shot",
+        "content": {
+          "title": "镜头 2",
+          "body": "桌上三盏灯",
+          "aliases": [],
+          "fields": {},
+          "sources": [
+            {
+              "kind": "note",
+              "text": "[FIXTURE] Synthetic workshop content.",
+              "origin": "user",
+              "url": ""
+            },
+            {
+              "kind": "item",
+              "item_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+              "version": 1,
+              "sha256": "7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373"
+            },
+            {
+              "kind": "item",
+              "item_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+              "version": 1,
+              "sha256": "e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513"
+            },
+            {
+              "kind": "story",
+              "item_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+              "version": 1,
+              "paragraph": 1,
+              "quote": "窗外光线逐渐变亮。"
+            }
+          ],
+          "audience": "author",
+          "known_by": [],
+          "known_from": null,
+          "reader_from": null,
+          "story_order": null,
+          "valid_from": null,
+          "valid_to": null,
+          "spec": {
+            "episode_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+            "scene_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+            "number": 2,
+            "duration_ms": 4000,
+            "cast": [],
+            "framing": "中景",
+            "camera": "固定",
+            "action": "停步看向光线",
+            "dialogue": "",
+            "source_paragraphs": [
+              1
+            ]
+          }
+        }
+      },
+      {
+        "project_id": "f24dd84f-c70f-451c-8ba4-15c60c7b50ef",
+        "id": "8ad5d8bbaa5c46c2aa03ea5e89ad47bc202beb04e73d20db4a7915060690be68",
+        "version": 1,
+        "sha256": "72d2d1beab8bbf6886a541048d4a9985101982c39fd6f27b1d52a7e9c808b40a",
+        "kind": "shot",
+        "content": {
+          "title": "镜头 3",
+          "body": "灯光照亮纸面",
+          "aliases": [],
+          "fields": {},
+          "sources": [
+            {
+              "kind": "note",
+              "text": "[FIXTURE] Synthetic workshop content.",
+              "origin": "user",
+              "url": ""
+            },
+            {
+              "kind": "item",
+              "item_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+              "version": 1,
+              "sha256": "7289c1e5503b3091457e011e61c98a25722d9b04272f531c0316ef2fa30e9373"
+            },
+            {
+              "kind": "item",
+              "item_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+              "version": 1,
+              "sha256": "e54bb97ab9e2d5ccf95c99ef52bd853971c871eb67332042bdaaacbf3b42d513"
+            },
+            {
+              "kind": "story",
+              "item_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+              "version": 1,
+              "paragraph": 1,
+              "quote": "窗外光线逐渐变亮。"
+            }
+          ],
+          "audience": "author",
+          "known_by": [],
+          "known_from": null,
+          "reader_from": null,
+          "story_order": null,
+          "valid_from": null,
+          "valid_to": null,
+          "spec": {
+            "episode_id": "0d8d9e1e3f02a14d5dd4583ca56ccaafda9e748c813ef9665ac171258b4e33c7",
+            "scene_id": "ba4feadfc73aa43e2633b5fe263058861a86441ed07bc7a51fe6a121e74d6e26",
+            "number": 3,
+            "duration_ms": 3000,
+            "cast": [],
+            "framing": "近景",
+            "camera": "固定",
+            "action": "拿起工作单",
+            "dialogue": "",
+            "source_paragraphs": [
+              1
+            ]
+          }
+        }
+      }
+    ],
+    "lookbook_sources": [],
+    "look_sources": [],
+    "identity_sources": [],
+    "source_status": "version_matched",
+    "checked_at": "2026-12-26T11:44:27.795Z",
+    "hash_algorithm": "sha256-utf8-json-stringify",
+    "authority": "authenticated-studio-export"
+  },
+  "media": [],
+  "media_live_verified": true,
+  "generation_status": "NOT_EXECUTED"
+}

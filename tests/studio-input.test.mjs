@@ -118,3 +118,133 @@ test('actual two-role Studio export allows a shot using only one scene character
  const result=await validateStudioShotDesign(edited,{shotId:'shot.001',currentInput:source,bindings:f.bindings});
  assert.equal(result.valid,true,JSON.stringify(result.errors));assert.equal(result.sourceBindings.length,1);assert.equal(result.sourceBindings[0].studioInstanceId,source.cast[1].instance.id);
 });
+
+// Synthetic v3 overlay on the existing, non-production Studio fixture.
+function structureFixture({count=3,withEpisode=true,mutate=()=>{},base=fixture()}={}) {
+ const x=structuredClone(base),m=JSON.parse(x.provenance.manifest_json),p=m.production;
+ const bare=({id,version,sha256})=>({id,version,sha256});
+ const link=r=>({kind:'item',item_id:r.id,version:r.version,sha256:r.sha256});
+ const add=(kind,id,spec,sources)=>{
+  const content={title:'[FIXTURE] '+id,body:'[FIXTURE] 单场结构测试',spec,sources};
+  const row={id,version:1,sha256:hash(JSON.stringify(content)),content};
+  p.sources.push(bare(row));
+  x.provenance.story_sources.push({project_id:x.project_id,kind,...row});
+  return row;
+ };
+ const scene={...x.scene,content:x.provenance.story_sources.find(s=>s.id===x.scene.id).content};
+ const episode=withEpisode?add('episode','ep.1',{number:1,scene_ids:[scene.id]},[link(scene)]):null;
+ const shots=Array.from({length:count},(_,i)=>{
+  const spec=episode?{episode_id:episode.id,scene_id:scene.id,number:i+1,duration_ms:4000,action:'停步',cast:scene.content.spec.cast}:
+    {scene_id:scene.id,sequence:i+1,visual:'停步'};
+  const sources=episode?[link(episode),link(scene)]:[link(scene)];
+  mutate(spec,sources,i);
+  return add('shot','shot.'+(i+1),spec,sources);
+ });
+ m.schema_version=3;
+ m.script_episode={episode_id:episode?.id??null,revision:episode?1:0};
+ x.structure={scene,episode,shots};
+ p.structure={shot_refs:shots.map(bare),scenes:[x.structure]};
+ x.provenance.manifest_json=JSON.stringify(m);x.handoff.sha256=hash(x.provenance.manifest_json);
+ return x;
+}
+const intake=(x,shotIds=[])=>adaptStudioInput(x,{...opts(x),shotIds});
+test('v3: structured shots carry exact provenance into both schemas; old envelopes are unchanged',async()=>{
+ const x=structureFixture(),t=intake(x);
+ for(const [name,payload] of [['studio-director-input',x],['studio-shot-task',t]]){
+  const r=await validatePayload(schema(name),payload);assert.equal(r.valid,true,JSON.stringify(r.errors));
+ }
+ assert.deepEqual(t.shots.map(s=>s.shotId),['shot.1','shot.2','shot.3']);
+ assert.equal(t.sourceInput.structure.shots[1].content.spec.duration_ms,4000);
+ assert.equal(t.sourceInput.structure.shots[1].content.spec.action,'停步');
+ assert.ok(t.shots.every((s,i)=>s.sourceShot.sha256===x.structure.shots[i].sha256&&s.design===null));
+ assert.equal(validateStudioTask(t).valid,true);assert.equal(t.productionReady,false);
+ const old=intake(fixture(),['planned.1']);assert.equal('sourceShot' in old.shots[0],false);
+ assert.equal(intake(structureFixture({count:0})).shots.length,0);
+ assert.equal(intake(structureFixture({withEpisode:false})).shots.length,3);
+});
+test('v3: task subsets preserve Studio order and cannot substitute IDs or source revisions',()=>{
+ const x=structureFixture(),task=intake(x,['shot.2']);
+ assert.equal(task.shots.length,1);assert.equal(validateStudioTask(task).valid,true);
+ rejected(()=>intake(x,['foreign']),'SHOT_SCOPE_MISMATCH');
+ rejected(()=>intake(x,['shot.3','shot.1']),'SHOT_SCOPE_MISMATCH');
+ task.shots[0].sourceShot.version++;
+ rejected(()=>validateStudioTask(task),'SHOT_SOURCE_MISMATCH');
+});
+test('v3: wrong selected scene, altered order or missing extension cannot silently downgrade',()=>{
+ for(const mutate of [x=>x.structure.scene.version++,x=>x.structure.shots.reverse(),x=>x.structure.shots.pop(),
+   x=>x.structure.shots[1].content.spec.duration_ms++,x=>x.structure.episode.id='ep.2']){
+  const x=structureFixture();x.structure=structuredClone(x.structure);mutate(x);rejected(()=>intake(x),'STRUCTURE_EXPORT_MISMATCH');
+ }
+ const x=structureFixture();delete x.structure;rejected(()=>intake(x),'STRUCTURE_REQUIRED');
+ const old=fixture();old.structure=structureFixture().structure;rejected(()=>intake(old),'UNEXPECTED_STRUCTURE');
+});
+test('v3: rehashed cross-scope dependencies and incorrect frozen shot pins fail',()=>{
+ for(const [mutate,code] of [
+   [(spec,sources)=>sources[1].version++,'SHOT_SCENE_MISMATCH'],
+   [(spec,sources)=>sources[0].sha256='0'.repeat(64),'SHOT_EPISODE_MISMATCH'],
+   [spec=>spec.episode_id='ep.2','SHOT_EPISODE_MISMATCH'],
+   [spec=>spec.cast=['other.instance'],'SHOT_CAST_MISMATCH'],
+   [spec=>spec.scene_id='different.scene','STRUCTURE_SHOT_REFS_MISMATCH']
+ ])rejected(()=>intake(structureFixture({mutate})),code);
+ const x=structureFixture(),m=JSON.parse(x.provenance.manifest_json);
+ m.production.structure.shot_refs[1].version++;
+ x.provenance.manifest_json=JSON.stringify(m);x.handoff.sha256=hash(x.provenance.manifest_json);
+ rejected(()=>intake(x),'STRUCTURE_SHOT_REFS_MISMATCH');
+});
+
+// Frozen actual wire fixture: Studio v19 (source 80abae0), local SQLite test
+// client through POST /handoffs and GET /handoffs/:id/director-input.
+// The Lantern workshop is synthetic; no user project or media is included.
+test('actual v19 structured HTTP fixture preserves exact episode and shot pins, action and duration',async()=>{
+ const x=JSON.parse(fs.readFileSync(new URL('./fixtures/studio-director-input-v19-structured.json',import.meta.url)));
+ const before=JSON.stringify(x),t=intake(x),ids=x.structure.shots.map(s=>s.id);
+ assert.equal(x.cast.length,0);assert.equal(x.media.length,0);assert.equal(ids.length,3);
+ assert.deepEqual(t.shots.map(s=>s.shotId),ids);
+ assert.deepEqual(t.shots.map(s=>s.sourceShot),x.structure.shots.map(({id,version,sha256})=>({id,version,sha256})));
+ assert.deepEqual(t.sourceInput.structure.shots.map(s=>s.content.spec.action),['抬起窗帘','停步看向光线','拿起工作单']);
+ assert.deepEqual(t.sourceInput.structure.shots.map(s=>s.content.spec.duration_ms),[2000,4000,3000]);
+ for(const [name,payload] of [['studio-director-input',x],['studio-shot-task',t],['studio-shot-task',intake(x,[ids[0],ids[2]])]]){
+  const r=await validatePayload(schema(name),payload);assert.equal(r.valid,true,JSON.stringify(r.errors));
+ }
+ assert.equal(validateStudioTask(t).valid,true);assert.equal(t.productionReady,false);
+ assert.equal(t.sourceAuthorityVerified,false);assert.equal(t.mediaBytesVerifiedByConsumer,false);
+ assert.equal(t.generationStatus,'NOT_EXECUTED');assert.equal(JSON.stringify(x),before);
+ rejected(()=>intake(x,[ids[2],ids[0]]),'SHOT_SCOPE_MISMATCH');
+});
+test('v3: direct CLI adapter rejects malformed structure, over-budget shots or unsupported versions',()=>{
+ for(const [mutate,code] of [
+  [m=>m.schema_version=4,'UNSUPPORTED_HANDOFF_VERSION'],
+  [m=>m.script_episode.revision=-1,'SCRIPT_EPISODE_MISMATCH'],
+  [m=>m.production.structure.unexpected=true,'INVALID_STRUCTURE'],
+  [m=>m.production.structure.scenes[0].extra='bad','INVALID_STRUCTURE_SCENE'],
+  [m=>m.production.structure.scenes[0].shots[0].extra='bad','INVALID_STRUCTURED_SOURCE'],
+ ]){
+  const x=structureFixture(),m=JSON.parse(x.provenance.manifest_json);mutate(m);
+  x.structure=m.production.structure.scenes[0];x.provenance.manifest_json=JSON.stringify(m);x.handoff.sha256=hash(x.provenance.manifest_json);
+  rejected(()=>intake(x),code);
+ }
+ rejected(()=>intake(structureFixture({count:101})),'INVALID_STRUCTURE');
+});
+
+test('v3: authored design must bind the explicit frozen shot cast, not another role in the same scene',async()=>{
+ const multi=JSON.parse(fs.readFileSync(new URL('./fixtures/studio-director-input-multi.json',import.meta.url)));
+ const actor=multi.cast[0].instance.id,other=multi.cast[1].instance.id;
+ const f=authoredDesign();
+ const build=(cast)=>{
+  const x=structureFixture({base:multi,mutate:spec=>{spec.cast=cast;}}),t=intake(x,['shot.1']);
+  return {x,task:traceShotEdit(t,{shotId:'shot.1',expectedRevision:0,design:f.task.shots[0].design,currentInput:x})};
+ };
+ const yes=build([actor]),bindings=structuredClone(f.bindings);
+ bindings[0].studioInstanceId=actor;
+ const accepted=await validateStudioShotDesign(yes.task,{shotId:'shot.1',currentInput:yes.x,bindings});
+ assert.equal(accepted.valid,true,JSON.stringify(accepted.errors));
+ bindings[0].studioInstanceId=other;
+ const foreign=await validateStudioShotDesign(yes.task,{shotId:'shot.1',currentInput:yes.x,bindings});
+ assert.equal(foreign.valid,false);assert.ok(foreign.errors.includes('SHOT_CAST_BINDING_SCOPE_MISMATCH'));
+ const noCast=build([]);
+ const forbidden=await validateStudioShotDesign(noCast.task,{shotId:'shot.1',currentInput:noCast.x,bindings});
+ assert.equal(forbidden.valid,false);assert.ok(forbidden.errors.includes('SHOT_CAST_BINDING_SCOPE_MISMATCH'));
+ const both=build([actor,other]);
+ const incomplete=await validateStudioShotDesign(both.task,{shotId:'shot.1',currentInput:both.x,bindings});
+ assert.equal(incomplete.valid,false);assert.ok(incomplete.errors.includes('SHOT_CAST_BINDINGS_INCOMPLETE'));
+});

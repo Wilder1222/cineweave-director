@@ -206,6 +206,7 @@ const EXPECTED_SOURCE_DIRECTORIES = new Map([
     "evaluations/jimeng-workflow-workbook-2026-11-05.json",
     "fixtures/ensemble-handoff.json",
     "fixtures/studio-director-input-multi.json",
+    "fixtures/studio-director-input-v19-structured.json",
     "fixtures/studio-director-input.json",
     "projection-integrity.test.mjs",
     "reliability.test.mjs",

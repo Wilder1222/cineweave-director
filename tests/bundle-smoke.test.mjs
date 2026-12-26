@@ -67,7 +67,24 @@ async function checkInstalledLayout(repository, skillName, standalone) {
       paths[name] = join(directory, `${name}.json`);
       await writeFile(paths[name], JSON.stringify(data));
     }
+    const studioInputPath = join(directory, "studio-structured.json");
+    const studioInput = await readFile(join(repository, "tests/fixtures/studio-director-input-v19-structured.json"));
+    await writeFile(studioInputPath, studioInput);
+    const source = JSON.parse(studioInput);
     const inputBefore = await snapshot(directory);
+    const adapted = run("adapt-studio-input", [studioInputPath, source.project_id, "fixture.task"]);
+    assert.equal(adapted.status, 0, adapted.stderr);
+    const task = JSON.parse(adapted.stdout);
+    assert.deepEqual(task.shots.map(shot => shot.sourceShot), source.structure.shots.map(({id,version,sha256})=>({id,version,sha256})));
+    assert.equal(task.productionReady,false);
+    assert.equal(task.generationStatus,"NOT_EXECUTED");
+    const subset = run("adapt-studio-input", [studioInputPath, source.project_id, "fixture.subset", source.structure.shots[1].id]);
+    assert.equal(subset.status, 0, subset.stderr);
+    assert.deepEqual(JSON.parse(subset.stdout).shots.map(shot=>shot.shotId), [source.structure.shots[1].id]);
+    const invalidShot = run("adapt-studio-input", [studioInputPath, source.project_id, "fixture.invalid", "other.project.shot"]);
+    assert.equal(invalidShot.status, 1, invalidShot.stderr);
+    assert.match(invalidShot.stderr,/SHOT_SCOPE_MISMATCH/u);
+    assert.deepEqual(await snapshot(directory), inputBefore);
     const projectWorkflowPath = join(directory, "project-workflow.json");
     await writeFile(projectWorkflowPath, JSON.stringify({
       format: "cineweave-project-workflow/v1", canonical: false, projectId: "installed-fixture",
