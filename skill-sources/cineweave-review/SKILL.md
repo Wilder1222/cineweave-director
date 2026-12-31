@@ -20,6 +20,7 @@ description: "CineWeave 内部评审与修复能力。适用于文稿审阅、�
 - **人物表演提示词**：按[逐节拍完整性](references/optional/video-performance-direction.md#逐节拍完整性)核对情绪、微表情、语气、动作、运镜与声音是否真正进入复制稿。
 - **正式叙事镜头组与综合定稿**：按[群像与逐镜评审](references/optional/ensemble-direction-and-review.md)覆盖六视角 × 声明镜头（含 `cinematography` 摄影语言审查）。采用工作表且 Node 可用时，**直接运行随包只读检查器**（`scripts/check-shot-review.mjs`、`scripts/check-video-plan.mjs`、`scripts/check-delivery.mjs`）核对 `valid`、`coverageComplete`、`reviewComplete` 与未决项，记录真实结果。
 - **高约束场次**：按[高约束场次](references/optional/scene-directing-pipeline.md#高约束场次从导演母稿到逐镜验收)核对候选版本、镜号与时间点，区分本地替代预演与目标模型成片。
+- **局部换段与跨表复查**　已有项目与交付表时按[跨表交接](references/optional/project-workflow.md#跨表交接)核对源帧、成片帧和相邻切点。逐镜检查 `exemptShotIds` 与未决项。整镜豁免、缺来源正文或只有技术对账均不能记作媒体通过。
 
 ## 创作约定
 

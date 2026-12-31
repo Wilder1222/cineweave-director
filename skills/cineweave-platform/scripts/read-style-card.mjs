@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Read-only projection of the authored cards; no second formula or alias registry.
-import { readFile } from "node:fs/promises";
+import { lstat, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -103,7 +103,7 @@ const mediaGroups = {
   二维: ["二维", "绘画"], 三维: ["三维"], 三渲二: ["三渲二"], 定格: ["定格"], 绘画: ["绘画"],
 };
 
-const matcherVersion = "5";
+const matcherVersion = "6";
 function documentFor(id) {
   return STYLE_DOCUMENTS[{CG:0,MU:1,KL:2,AN:2}[id.slice(0,2)] ?? 3];
 }
@@ -184,11 +184,13 @@ function resolveMarathon(text) {
     (term,offset)=>{
       const lead=text.slice(Math.max(0,offset-12),offset);
       const named=term.startsWith("《") || /(?:参考|采用|借鉴|沿用|使用|按照|按|套用|致敬|类似|游戏|短片|借用|模仿)\s*$/u.test(lead);
-      return named || !race ? "工业图形动画" : "长跑赛事";
+      // Use the actual visual style name, so incidental face details cannot
+      // outrank this authored animation reference by counting two beat words.
+      return named || !race ? "图形科幻动画" : "长跑赛事";
     });
 }
 
-function storyEvidence(brief) {
+function storyEvidence(brief,{camera=false}={}) {
   const text=resolveMarathon(brief.normalize("NFKC").toLowerCase());
   // Keep editorial requests out of recommendation, even if a film title
   // or quoted phrase contains an exact style or genre.
@@ -202,7 +204,7 @@ function storyEvidence(brief) {
   const utility=/(?:计算|换算|算一下|求出).{0,35}(?:帧|秒|时长|码率|大小|费用)|(?:拼音|首字母|文件大小|修改时间|文件类型).{0,10}(?:排序|排列|升序|降序)|(?:录音|音频|音轨).{0,15}(?:噪声|噪音|杂音|底噪).{0,6}(?:消除|去掉|压低|降低|清除)/u;
   const textOnly=/(?:翻译|转译|译成|翻成)(?:为|成)?(?:英|中|日|韩|法|德|西班牙)(?:语|文)|(?:标注|标|注|转成)拼音|(?:^|请|帮我)统计(?:一下|以下|这些)|(?:只需|只要|仅需|仅要)(?:要)?(?:列出|整理|给出|输出).{0,10}(?:清单|预算|时间表|名单)|从(?:候选|备选|选项)(?:中|里)?(?:去掉|移除|删除|剔除)/u;
   const outOfScope=(textOnly.test(text) || administrative.test(text) || nonVisual.test(text) || utility.test(text)) && !select.test(text);
-  if(editing.test(text) || decline.test(text) || outOfScope) return {text:"",skip:true};
+  if(!camera && (editing.test(text) || decline.test(text) || outOfScope)) return {text:"",skip:true};
   const clauses=text.split(/[,。!?;\n]|而是|改成|换成|改为/u);
   const background=/(?:只在|仅在|仅仅是|只是|只作|只当|仅作|仅为|只作为|充当|仅作为).{0,12}(?:背景|道具|陪衬|台词|电视|海报|屏幕|反例|装饰|片中片|举例|例子|字样)/u;
   const exclusion=/(?:请勿|不要|不想(?:用|做|拍|要|选|走)|谢绝|别用|别做|别选|别走|排除|避免|禁用|不是|不用|不拍|别拍|不再|不做|不得使用|不考虑|拒绝|而非|不选|不走|不许|不可用|不采用|不涉及|禁止|去掉|剔除|反例).*/u;
@@ -210,7 +212,7 @@ function storyEvidence(brief) {
     .replace(/(?:电视|屏幕|海报|广告牌)(?:里|中|上)?(?:正在|正|在)?(?:重播|播放|出现|印着|写着|是|播着|显示).*/u,"")
     .replace(/(?:在影院|在电影院|在电视上)(?:看了|看完|看着).*/u,"")
     .replace(exclusion,""));
-  return {text:positive.join(" "),skip:false};
+  return {text:positive.join(" "),skip:false,hasExclusion:exclusion.test(text)};
 }
 
 function rank(cards,brief) {
@@ -253,6 +255,23 @@ function rank(cards,brief) {
   }).sort((a,b)=>b.score-a.score || b.beats.length-a.beats.length || a.id.localeCompare(b.id));
 }
 
+// A short drawing technique can narrow an animation brief when the full style
+// name was not supplied. Only search already eligible cards, and never replace
+// a more specific match. A depicted paper object or a drawing class is not a style.
+function drawingReference(eligible,text,medium) {
+  if (!["动画","二维"].includes(medium) && !/动画|二维/u.test(text)) return;
+  if (/真人|实拍|定格|三维|立体|3d|三渲二/u.test(text)) return;
+  const term=text.match(/(?:^|\s|二维|动画|采用|画法)(纸艺|手绘)(?=$|\s|动画|画风|风格|质感|表现)/u)?.[1];
+  if (!term) return;
+  // At this point every drawing card has at most one matching beat.
+  // Let the first action in the supplied brief break ties, not card ID.
+  const card=term==="手绘"
+    ? eligible.filter(c=>c.style.endsWith(term) && c.beats.length===1)
+        .sort((a,b)=>text.indexOf(a.beats[0])-text.indexOf(b.beats[0]))[0]
+    : eligible.find(c=>c.style==="民俗剪纸" && (medium==="二维" || /二维|纸艺动画|纸艺画风|纸艺风格/u.test(text)));
+  if (card) return {...card,subjects:[term],score:1,approximate:true};
+}
+
 export async function explainStyles(brief,{medium,style,exclude=[],skillRoot=ROOT,briefOnly=false}={}) {
   if (medium!==undefined && !Object.hasOwn(mediaGroups,medium)) throw Error("Unknown medium: "+medium);
   const index=await loadIndex(skillRoot);
@@ -272,12 +291,17 @@ export async function explainStyles(brief,{medium,style,exclude=[],skillRoot=ROO
   const eligible=ranked.filter(c=>compatible(c)&&matchesLock(c));
   if(style!==undefined && (!style || !eligible.length)) throw Error("Unavailable or conflicting style: "+style);
   const candidates=evidence.skip?[]:eligible.filter(c=>c.score>0 || lock);
+  if (!evidence.skip && !evidence.hasExclusion && !lock && !candidates.length) {
+    const suggestion=drawingReference(eligible,evidence.text,medium);
+    if (suggestion) candidates.push(suggestion);
+  }
   const chosen=candidates.filter((c,i)=>candidates.findIndex(other=>c.style===other.style)===i).slice(0,3);
   const results=[];
   const loaded=new Map();
   for(const c of chosen) {
     const {id,revision,name,style,subjects,beats}=c;
     const row={id,revision,name,style,subjects,beats,basis:c.score?"story":"locked-style"};
+    if (c.approximate) row.approximate=true;
     if (!briefOnly) {
       const path=documentFor(id);
       if(!loaded.has(path)) loaded.set(path,(await readDocuments(skillRoot,[path])).cards);
@@ -341,17 +365,239 @@ export function formatStyleCards(cards) {
   return cards.map(card => `<!-- ${card.id}@r${card.revision}; source: ${card.path}:${card.startLine}-${card.endLine}; sha256: ${card.sourceSha256} -->\n${card.text}`).join("\n");
 }
 
+// Local media never enter the distribution. Resolve the original citation from
+// its authored card first. A missing or stale gallery only affects the preview.
+async function openGallery(skillRoot, gallery) {
+  const parent=resolve(skillRoot,"../..");
+  const dirs=gallery ? [resolve(gallery)] : [
+    resolve(".build/video-style-library"),
+    resolve(parent,".build/video-style-library"),
+    ...(/[\\/]\.agents$/u.test(parent) ? [resolve(parent,"../.build/video-style-library")] : []),
+  ];
+  for (const dir of new Set(dirs)) {
+    try {
+      const file=resolve(dir,"frames.json"), info=await lstat(file);
+      if (!info.isFile() || info.size>4194304 || !(await lstat(resolve(dir,"frames"))).isDirectory()) continue;
+      const rows=JSON.parse(await readFile(file,"utf8"));
+      if (Array.isArray(rows)) return {dir,rows};
+    } catch { /* Optional gallery is unreadable. Keep the original citation. */ }
+  }
+}
+
+// Some stills are served as WebP despite a .jpg URL. Read the actual header
+// and dimensions without re-encoding anything. This is not a visual review.
+export function matchesFrameHeader(bytes, width, height, still) {
+  if (bytes.length<30 || !Number.isSafeInteger(width) || !Number.isSafeInteger(height) ||
+      width<=0 || height<=0) return false;
+  if (!still) return bytes.subarray(0,8).toString("hex")==="89504e470d0a1a0a" &&
+    bytes.toString("ascii",12,16)==="IHDR" && bytes.readUInt32BE(16)===width && bytes.readUInt32BE(20)===height;
+  if (bytes.toString("ascii",0,4)==="RIFF" && bytes.toString("ascii",8,12)==="WEBP" &&
+      bytes.readUInt32LE(4)+8===bytes.length) {
+    switch (bytes.toString("ascii",12,16)) {
+      case "VP8X": return bytes.readUIntLE(24,3)+1===width && bytes.readUIntLE(27,3)+1===height;
+      case "VP8L": return bytes[20]===0x2f && (bytes.readUInt32LE(21)&0x3fff)+1===width &&
+        ((bytes.readUInt32LE(21)>>>14)&0x3fff)+1===height;
+      case "VP8 ": return bytes.readUIntBE(23,3)===0x9d012a && (bytes.readUInt16LE(26)&0x3fff)===width &&
+        (bytes.readUInt16LE(28)&0x3fff)===height;
+      default: return false;
+    }
+  }
+  if (bytes.readUInt16BE()!==0xffd8 || bytes.readUInt16BE(bytes.length-2)!==0xffd9) return false;
+  for (let i=2;i+9<bytes.length && bytes[i]===0xff;) {
+    const marker=bytes[i+1], length=bytes.readUInt16BE(i+2);
+    if (marker===0xda || length<2 || i+2+length>bytes.length) return false;
+    if ([0xc0,0xc1,0xc2].includes(marker)) return length>=8 &&
+      bytes.readUInt16BE(i+5)===height && bytes.readUInt16BE(i+7)===width;
+    i+=length+2;
+  }
+  return false;
+}
+
+async function localPreview(library, card, label, url, still) {
+  if (!library) return null;
+  // Construct names from validated identifiers, never from the manifest.
+  const name="frames/"+card.id+"-"+label+(still?".jpg":".png");
+  const entries=library.rows.filter(row=>row?.file===name);
+  if (entries.length!==1) return null;
+  const [row]=entries;
+  const source=still ? row.image : row.clip+"#t="+row.seconds;
+  if (row.id!==card.id || row.name!==card.name || row.revision!==card.revision ||
+      source!==url || !card.text.includes("]("+row.source+")") || !row.sha256) return null;
+  const file=resolve(library.dir,name);
+  try {
+    const info=await lstat(file);
+    if (!info.isFile() || info.size<24 || info.size>64*1024*1024) return null;
+    const bytes=await readFile(file);
+    if (hash(bytes)!==row.sha256 || !matchesFrameHeader(bytes,row.width,row.height,still)) return null;
+    const size=row.width+"×"+row.height;
+    if (!card.text.includes(still?"["+label+" "+size+"]("+url+")":" · "+size+" · [A ")) return null;
+    const path=file.replaceAll("\\","/").replace(/[\u0000-\u0020%#()?<>]/gu,
+      c=>"%"+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,"0"));
+    return "!["+card.id+" "+label+" "+card.name+"]("+path+")";
+  } catch { return null; }
+}
+
+// Rank the three published captions within the selected card only. Counting
+// shared character pairs keeps the result deterministic across ICU versions.
+// Break caption ties on visible cues only. Do not apply these words to genre ranking.
+const FRAME_CUES=[
+  /抬眼|抬起眼|抬眸|眼睛上抬|目光上移/u,
+  /抬头|仰头|抬起脸|仰起脸|抬起头/u,
+  /背影|背对镜头|背向镜头|从背后拍/u,
+  /肩线|肩部轮廓|肩膀边缘/u,
+  /对视|四目相接|目光相遇|目光交汇/u,
+  /俯看|俯视|俯拍|往下拍/u,
+  /仰看|仰视|仰拍|往上拍/u,
+  /虚化|失焦|焦外/u,
+  /银发|白发|头发花白|两鬓斑白/u,
+  /细纹|鱼尾纹|眼纹/u,
+  /泪光|含泪|泪水|眼泪/u,
+  /横穿|横过|横向穿过/u,
+  /手掌张开|张开手掌|五指张开|摊开掌心/u,
+  /双手捧|两手捧|双手托住/u,
+];
+function captionMatches(caption, cues) {
+  const matches=new Set();
+  for (const [,pair] of caption.matchAll(/(?=(\p{Script=Han}{2}))/gu)) {
+    if (cues.includes(pair)) matches.add(pair);
+  }
+  const near=FRAME_CUES.filter(cue=>cue.test(caption) && cue.test(cues)).length;
+  return matches.size*(FRAME_CUES.length+1)+near;
+}
+
+export async function referenceFrames(queries, {skillRoot=ROOT,gallery=process.env.CW_STYLE_LIBRARY,all=true,brief="",offerTies=false}={}) {
+  const cards=await readStyleCards(queries,{skillRoot,includeFit:false});
+  const library=await openGallery(skillRoot,gallery);
+  const cues=all || !brief ? "" : storyEvidence(brief).text;
+  const results=[];
+  for (const card of cards) {
+    const refs=[...card.text.matchAll(/\[([ABC]) (?:[\d.]+s|\d+×\d+)\]\((https:\/\/[^)\s]+)\)/gu)];
+    if (refs.map(r=>r[1]).join("")!=="ABC") throw Error("Expected three frame references: "+card.id);
+    const frames=refs.map(([,label,url])=>{
+      const still=!url.includes("#t=");
+      const kind=still?"独立图片":"视频时间点";
+      const caption=card.text.split("\n").find(s=>s.startsWith("- "+label))?.slice(3).trim();
+      if (!caption) throw Error("Missing frame caption: "+card.id+" "+label);
+      const link="["+card.id+" "+kind+"（未复看）]("+url+")";
+      return {label,kind,caption,link,url,still,score:cues?captionMatches(caption,cues):0};
+    });
+    if (cues) frames.sort((a,b)=>b.score-a.score);
+    // In a first draft the director can resolve ambiguity by comparing the top
+    // card's equally relevant frames. Keep the short single-result API intact.
+    const compare=offerTies && !all && !results.length;
+    const selected=[];
+    let fallback, bestLocalScore;
+    for (const {label,kind,caption,link,url,still,score} of frames) {
+      if (!all && selected.length && (!compare || score<bestLocalScore)) break;
+      const preview=await localPreview(library,card,label,url,still);
+      const result={label,kind,caption,link,preview};
+      fallback ??= result;
+      if (all || preview) {
+        selected.push(result);
+        bestLocalScore ??= score;
+      }
+      if (!all && !library) break;
+    }
+    results.push({id:card.id,revision:card.revision,name:card.name,frames:selected.length?selected:[fallback]});
+  }
+  return results;
+}
+
+function frameText(cards) {
+  return cards.map(card=>[card.id+"@r"+card.revision+" "+card.name,
+    ...card.frames.flatMap(f=>[f.label+" · "+f.caption,f.preview,f.link].filter(Boolean)),
+  ].join("\n")).join("\n\n");
+}
+
+// The searchable cues, alternatives and rejection criteria live together in
+// the handbook. A matching word selects reading material, never a shot lock.
+function cameraOptions(source,brief) {
+  const dictionary=new Map();
+  for (const block of source.split(/^#### /mu)) {
+    const name=block.match(/^(K\d{2}) ([^（\n]+)/u);
+    if (!name) continue;
+    const action=block.match(/^- \*\*机制：\*\*(.+)/mu)?.[1];
+    const intent=block.match(/^- \*\*作用：\*\*(.+)/mu)?.[1];
+    if (!action || !intent) throw Error("Incomplete camera technique: "+name[1]);
+    dictionary.set(name[1],"| "+[name[1],name[2],action,intent].join(" | ")+" |");
+  }
+  for (const [row,id] of source.matchAll(/^\| ([CMFE]\d{2}) \|.*$/gmu)) dictionary.set(id,row);
+  const table=source.split(/^### 镜头决策矩阵\s*$/mu)[1]?.split(/^#/mu)[0];
+  const rows=table?.split(/\r?\n/u).filter(row=>row.startsWith("| ")).slice(2);
+  if (!rows?.length) throw Error("Missing camera decision table");
+  const text=storyEvidence(brief,{camera:true}).text.replace(/(?:无|没有|不含|不带)(?:任何)?(?:对白|对话|台词|追逐|反转)/gu," ");
+  const fixed=/固定(?:机位|镜位|镜头|摄影机|(?:大|中)?(?:远景|全景|近景|特写)|中景)|机位不动|锁死机位|静止镜头/u.test(text) ||
+    /(?:不要|不用|不做|禁止|无)(?:任何)?(?:运镜|移动机位|镜头运动)/u.test(brief);
+  const continuous=/一镜到底|单一?(?:长镜头|镜头?)|一个镜头拍完|一镜完成/u.test(text) || /(?:不要|不用|禁止|不)(?:切镜|切换镜头|剪辑|切画面)/u.test(brief);
+  const allowed=id=>!(fixed && /^(?:K0[46]|M(?!11))/u.test(id)) && !(continuous && id.startsWith("E"));
+  const matches=rows.map(row=>{
+    const [,question,choices,reject,keywords]=row.split("|").map(x=>x.trim());
+    const ids=choices?.match(/[KCMFE]\d{2}/gu);
+    if (!keywords || !ids?.length || ids.some(id=>!dictionary.has(id))) throw Error("Invalid camera decision: "+row);
+    const score=keywords.split("、").filter(word=>word && text.includes(word)).length;
+    return {question,reject,score,ids:ids.filter(allowed)};
+  }).filter(item=>item.score && item.ids.length).sort((a,b)=>b.score-a.score).slice(0,2);
+  const ids=matches.length ? [...new Set(matches.flatMap(item=>item.ids))].slice(0,6)
+    : ["M11","F01","E01","E02"].filter(allowed);
+  return [
+    ...matches.map(item=>item.question+"。若"+item.reject+"，换方案。"),
+    ...ids.map(id=>dictionary.get(id)),
+  ].join("\n");
+}
+
+async function firstDraftGuides({board,story,skillRoot,brief}) {
+  const parts=[];
+  async function section(path,title) {
+    const text=await readFile(resolve(skillRoot,"references",path+".md"),"utf8");
+    const block=text.split(/^## /mu).find(x=>x.startsWith(title+"\n"));
+    if (!block) throw Error("Missing section: "+path+" / "+title);
+    return block.trim();
+  }
+  if (story) parts.push(await section("routes/story","故事基础"));
+  if (board) {
+    parts.push(await section("routes/storyboard-rhythm","首次从剧情起分镜"));
+    const text=await readFile(resolve(skillRoot,"references/optional/cinematic-patterns.md"),"utf8");
+    parts.push(cameraOptions(text,brief));
+  }
+  return parts;
+}
+
+export async function firstDraft(brief, {story=false,board=false,noStyle=false,skillRoot=ROOT,gallery,...options}={}) {
+  if (!story && !board) throw Error("Specify --story or --board");
+  const parts=await firstDraftGuides({story,board,skillRoot,brief});
+  if (!noStyle) {
+    const report=await explainStyles(brief,{...options,skillRoot,briefOnly:true});
+    if (report.candidates.length) {
+      const queries=report.candidates.slice(0,2).map(card=>card.id+"@r"+card.revision);
+      const cards=await referenceFrames(queries,{skillRoot,gallery,all:false,brief,offerTies:true});
+      if (report.candidates[0].approximate)
+        parts.push("画法为近似参考。只借匹配的材质或动作，保留原题的媒介、角色与场景。");
+      parts.push("对照卡注与关键动作，只选最贴合的一张。原样附上这一张的图片行和紧接的出处行，保留“未复看”。缺图只附出处。",frameText(cards));
+    } else parts.push(report.status==="suppressed"?"跳过推荐。":"暂无匹配样片。按剧情给原创画法，勿虚构参考。");
+  }
+  return parts.join("\n\n");
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2);
     const json = args[0] === "--json";
     if (json) args.shift();
-    if (args[0] === "--recommend") {
+    if (args[0] === "--frames") {
       args.shift();
-      let medium,style,explain=false,briefOnly=false;
+      if (args.some(x=>x.startsWith("--"))) throw Error("Specify card IDs or names after --frames");
+      const cards=await referenceFrames(args);
+      process.stdout.write((json?JSON.stringify(cards,null,2):frameText(cards))+"\n");
+    } else if (["--recommend","--story","--board"].includes(args[0])) {
+      const draft=args[0]!=="--recommend";
+      if (!draft) args.shift();
+      let medium,style,explain=false,briefOnly=false,story=false,board=false,noStyle=false;
       const exclude = [], brief = [];
       for (const arg of args) {
-        if (arg==="--explain") explain=true;
+        if (draft && arg==="--board") board=true;
+        else if (draft && arg==="--story") story=true;
+        else if (draft && arg==="--no-style") noStyle=true;
+        else if (arg==="--explain") explain=true;
         else if (arg==="--brief") briefOnly=true;
         else if (arg.startsWith("--style=")) style=arg.slice(8);
         else if (arg.startsWith("--medium=")) medium = arg.slice(9);
@@ -359,18 +605,23 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         else if (arg.startsWith("--")) throw new Error("Unknown option: " + arg);
         else brief.push(arg);
       }
-      if (!brief.join("").trim() && !style && medium!=="三渲二") throw new Error("Specify positive genre and story cues");
-      const report=await explainStyles(brief.join(" "),{medium,style,exclude,briefOnly});
-      const lines=report.candidates.map(c=>[
-        c.id+" "+c.name, c.basis==="story"?"匹配线索　"+[...c.subjects,...c.beats].join("、"):"画法已定，题材参考不足",
-        c.stylePrompt,c.source].filter(Boolean).join("\n"));
-      if (!lines.length) lines.push(report.status==="suppressed"?"当前请求跳过风格推荐。":"线索不足，按剧本主线与媒介另拟方向。");
-      if (explain) {
-        for (const c of report.borrow) lines.push(c.id+" "+c.name+"　"+c.scope);
-        if (report.alternatives.length) lines.push("同类实例　"+report.alternatives.join("、"));
-        lines.push("检索版本 "+report.matcherVersion+"　目录 "+report.indexDigest+"　约束 "+JSON.stringify(report.constraints));
+      if (draft) {
+        if (json || briefOnly || explain) throw Error("Draft modes return a short text guide");
+        process.stdout.write(await firstDraft(brief.join(" "),{medium,style,exclude,story,board,noStyle})+"\n");
+      } else {
+        if (!brief.join("").trim() && !style && medium!=="三渲二") throw new Error("Specify positive genre and story cues");
+        const report=await explainStyles(brief.join(" "),{medium,style,exclude,briefOnly});
+        const lines=report.candidates.map(c=>[
+          c.id+" "+c.name+(c.approximate?"（近似参考）":""), c.basis==="story"?"匹配线索　"+[...c.subjects,...c.beats].join("、"):"画法已定，题材参考不足",
+          c.stylePrompt,c.source].filter(Boolean).join("\n"));
+        if (!lines.length) lines.push(report.status==="suppressed"?"当前请求跳过风格推荐。":"线索不足，按剧本主线与媒介另拟方向。");
+        if (explain) {
+          for (const c of report.borrow) lines.push(c.id+" "+c.name+"　"+c.scope);
+          if (report.alternatives.length) lines.push("同类实例　"+report.alternatives.join("、"));
+          lines.push("检索版本 "+report.matcherVersion+"　目录 "+report.indexDigest+"　约束 "+JSON.stringify(report.constraints));
+        }
+        process.stdout.write((json?JSON.stringify(explain?report:report.candidates,null,2):lines.join("\n\n"))+"\n");
       }
-      process.stdout.write((json?JSON.stringify(explain?report:report.candidates,null,2):lines.join("\n\n"))+"\n");
     } else {
       if (args.some(arg => arg.startsWith("--"))) throw new Error("Usage: node scripts/read-style-card.mjs [--json] <ID/name/alias> [...]");
       const cards = await readStyleCards(args,{includeFit:json});

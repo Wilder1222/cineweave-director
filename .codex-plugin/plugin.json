@@ -1,7 +1,7 @@
 {
   "name": "cineweave-director",
-  "version": "3.6.0",
-  "description": "中文 AIGC 导演工作流，支持短片与社媒创意多轮共创、参考分析、制作规划、平台适配与评审。",
+  "version": "3.7.0",
+  "description": "中文 AIGC 导演工作流，支持短片与社媒共创、参考分析、分镜设计、平台适配、制作交接、试剪与审片返修。",
   "homepage": "https://github.com/Wilder1222/cineweave-director",
   "repository": "https://github.com/Wilder1222/cineweave-director",
   "license": "MIT",
@@ -33,7 +33,7 @@
   "interface": {
     "displayName": "CineWeave 导演",
     "shortDescription": "一起构思短片、策划社媒栏目与复盘，统筹剧作、视觉风格、分镜、平台适配和评审",
-    "longDescription": "和导演从一个声音、一幅画面或一条观众反馈开始，多轮探索短片故事或社媒选题，试写、组合、推翻再改。可以策划系列栏目，结合实际反馈调整下一期。也可直接分析参考、完成剧本和人物场景资产、编写分镜与提示词、适配母稿或评审修订。默认中文，按需接入 Blender 制作、Houdini 缓存和镜头审片。",
+    "longDescription": "和导演从一个声音、一幅画面或一条观众反馈开始，多轮探索短片故事或社媒选题，试写、组合、推翻再改。可以策划系列栏目，结合实际反馈调整下一期。也可直接分析参考、完成剧本和人物场景资产、编写分镜与提示词、适配母稿或评审修订。制作时核对镜头、对白与剪辑区间，试剪本地视频候选，逐帧对照返修前后的画面。默认中文，按需接入 Blender 制作与 Houdini 缓存。",
     "developerName": "CineWeave",
     "category": "Productivity",
     "capabilities": [],

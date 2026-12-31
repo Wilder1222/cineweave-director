@@ -1,8 +1,51 @@
 import { canonicalize, sha256Canonical } from "./canonical-json.mjs";
 
-// Only kinds used as source documents by the supported context checks belong
-// here. ImagePrompt's wire schema deliberately has no canonical ID or version.
+// Any root may be a repair target. Referenced world/shot/adapter IDs are
+// never a substitute for its own ID. ImagePrompt deliberately has no ID.
 export const ARTIFACT_ID_FIELDS = Object.freeze({
+  cineweave_codex_creative_brief: "briefId",
+  cineweave_codex_workflow_plan: "workflowId",
+  cineweave_codex_world_bible: "worldId",
+  cineweave_codex_story_brief: "storyId",
+  cineweave_codex_beat_sheet: "beatSheetId",
+  cineweave_codex_script_scene: "scriptSceneId",
+  cineweave_codex_continuity_ledger: "ledgerId",
+  cineweave_codex_character_morphology_spec: "morphologyId",
+  cineweave_codex_character_spec: "characterId",
+  cineweave_codex_character_appearance_state: "appearanceStateId",
+  character_binding: "bindingId",
+  cineweave_codex_performance_timeline: "timelineId",
+  cineweave_codex_scene_spec: "sceneId",
+  cineweave_codex_scene_state: "sceneStateId",
+  cineweave_codex_scene_light_state: "lightStateId",
+  cineweave_codex_interaction_constraint_set: "interactionSetId",
+  scene_binding: "bindingId",
+  cineweave_codex_style_package: "stylePackageId",
+  cineweave_codex_representation_binding: "bindingId",
+  cineweave_codex_style_compile: "compileId",
+  cineweave_codex_style_light_grammar: "grammarId",
+  cineweave_codex_reference_asset: "assetId",
+  cineweave_codex_reference_binding_set: "bindingSetId",
+  cineweave_codex_action_sequence_spec: "actionSequenceId",
+  cineweave_codex_shot_compiler_plan: "shotCompilerPlanId",
+  cineweave_codex_shot_spec: "shotSpecId",
+  cineweave_codex_shot_lighting_plan: "lightingPlanId",
+  cineweave_codex_temporal_spec: "temporalSpecId",
+  cineweave_codex_camera_previs_spec: "cameraPrevisSpecId",
+  cineweave_codex_hero_frame_anchor: "heroFrameAnchorId",
+  cineweave_codex_sequence_rhythm_spec: "sequenceRhythmSpecId",
+  cineweave_codex_render_plan: "renderPlanId",
+  cineweave_codex_prompt_projection_plan: "projectionPlanId",
+  cineweave_codex_asset_recipe: "recipeId",
+  cineweave_codex_board_assembly_plan: "boardPlanId",
+  cineweave_codex_editorial_timeline_plan: "editorialTimelinePlanId",
+  cineweave_codex_color_pipeline_profile: "colorPipelineProfileId",
+  cineweave_codex_control_channel_set: "controlSetId",
+  cineweave_codex_evidence_bundle: "bundleId",
+  cineweave_codex_capability_resolution_plan: "resolutionPlanId",
+  cineweave_codex_control_benchmark: "suiteId",
+  cineweave_codex_control_benchmark_review: "reviewId",
+  cineweave_codex_repair_plan: "repairId",
   cineweave_codex_prompt_record: "promptId",
   cineweave_codex_image_prompt: null,
   cineweave_codex_capability_profile: "profileId",
@@ -124,7 +167,7 @@ export async function resolveExactArtifact(ref, {
   }
   if (identityField !== null) {
     if (!hasData(document, identityField) || document[identityField] !== ref.id) return invalid(`document ${identityField} identity does not match the exact reference`);
-    if (!hasData(document, "version") || document.version !== ref.version) return invalid("document version does not match the exact reference");
+    if (!hasData(document, "version") || document.version !== ref.version) return invalid("document version mismatch with the exact reference");
   } else {
     unverified.push(`${label}: source schema has no canonical ID/version fields; registry identity and version authority remain unverified`);
   }

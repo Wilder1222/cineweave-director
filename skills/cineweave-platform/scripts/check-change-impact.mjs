@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertUnicodeScalar, parseJsonStrict } from "./parse-json.mjs";
+import { assertUnicodeScalar, parseJsonStrict, snapshotJsonData } from "./parse-json.mjs";
 
 export const FORMAT = "cineweave-change-impact";
 const own = (value, key) => Object.hasOwn(value, key);
@@ -62,45 +62,6 @@ function intersect(first, second) {
   return true;
 }
 
-// Inspect descriptors without executing accessors, then work on a plain JSON-data snapshot.
-// Frozen enumerable data is accepted; hidden fields cannot disappear during no-op comparison.
-function jsonData(value, location = "worksheet", ancestors = new Set()) {
-  const fail = (message, at = location) => ({ error: issue(
-    /^worksheet\.changes\[\d+\]\.(?:before|after)(?:\.|\[|$)/u.test(at) ? "EVIDENCE_JSON" : "WORKSHEET_JSON", message, at) });
-  if (value === null || typeof value === "boolean") return { value };
-  if (typeof value === "number") return Number.isFinite(value) ? { value } : fail("JSON data must use finite numbers");
-  if (typeof value === "string") {
-    try { assertUnicodeScalar(value); return { value }; } catch (error) { return fail(error.message); }
-  }
-  const array = Array.isArray(value);
-  if (!(array ? Object.getPrototypeOf(value) === Array.prototype : object(value))) return fail("Use only plain JSON objects, arrays and scalar values");
-  if (ancestors.has(value)) return fail("JSON data must not contain cycles");
-  const descriptors = Object.getOwnPropertyDescriptors(value), keys = Reflect.ownKeys(descriptors);
-  if (keys.some((key) => typeof key !== "string")) return fail("JSON data must not contain symbol fields");
-  if (array) {
-    const length = descriptors.length.value;
-    if (keys.length !== length + 1 || keys.some((key) => key !== "length"
-        && (!/^(?:0|[1-9]\d*)$/u.test(key) || Number(key) >= length))) return fail("JSON arrays must be dense and have no extra fields");
-  }
-  for (const key of keys) {
-    if (array && key === "length") continue;
-    const at = array ? `${location}[${key}]` : `${location}.${key}`, descriptor = descriptors[key];
-    if (!descriptor.enumerable || !own(descriptor, "value")) return fail("JSON fields must be enumerable own data properties, without accessors or hidden fields", at);
-    try { assertUnicodeScalar(key); } catch (error) { return fail(error.message, at); }
-  }
-  const snapshot = array ? [] : Object.create(null);
-  ancestors.add(value);
-  for (const key of keys) {
-    if (array && key === "length") continue;
-    const at = array ? `${location}[${key}]` : `${location}.${key}`;
-    const child = jsonData(descriptors[key].value, at, ancestors);
-    if (child.error) { ancestors.delete(value); return child; }
-    snapshot[key] = child.value;
-  }
-  ancestors.delete(value);
-  return { value: snapshot };
-}
-
 // JSON value equality ignores object member order. It is neither canonical hashing nor source verification.
 function equalJson(first, second) {
   if (first === second) return true;
@@ -128,8 +89,13 @@ export function checkChangeImpact(worksheet) {
     errors.push(issue("WORKSHEET", "A noncanonical change-impact worksheet object is required"));
     return base;
   }
-  const input = jsonData(worksheet);
-  if (input.error) { errors.push(input.error); return base; }
+  const input = snapshotJsonData(worksheet);
+  if (input.error) {
+    const {message,location} = input.error;
+    const evidence = /^worksheet\.changes\[\d+\]\.(?:before|after)(?:\.|\[|$)/u.test(location);
+    errors.push(issue(evidence ? "EVIDENCE_JSON" : "WORKSHEET_JSON",message,location));
+    return base;
+  }
   worksheet = input.value;
   fields(worksheet, ["format", "canonical", "artifacts", "dependencies", "changes"], "worksheet", errors);
   if (!own(worksheet, "format") || worksheet.format !== FORMAT || !own(worksheet, "canonical") || worksheet.canonical !== false) {

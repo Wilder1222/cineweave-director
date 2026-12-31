@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "3.6.0",
+  "schemaVersion": "3.7.0",
   "skill": "cineweave-director",
-  "skillVersion": "3.6.0",
+  "skillVersion": "3.7.0",
   "contracts": [
     {
       "kind": "cineweave_codex_creative_brief",
@@ -316,7 +316,7 @@
       "schema": "schemas/sequence-rhythm-spec.schema.json",
       "schemaSha256": "sha256:f2ae994855f3cddf8be1df50b898fb832e0e9bb5e8e0743aa404b3d4e78914be",
       "example": "examples/sequence-rhythm-spec.json",
-      "exampleSha256": "sha256:222f0ee6c1ce507537cf0b3020365398752e007bcf4946b83a909143fcc93578"
+      "exampleSha256": "sha256:ffb82c073fc0a09f03b4bc1da8f72e0901182312556cc432118a00dadbdf0802"
     },
     {
       "kind": "cineweave_codex_render_plan",
@@ -379,7 +379,7 @@
       "schema": "schemas/editorial-timeline-plan.schema.json",
       "schemaSha256": "sha256:fe8d7ce83470ec71bf0178ecb6f3bb986c638dc982eaf2c30c8e5359f918999a",
       "example": "examples/editorial-timeline-plan.json",
-      "exampleSha256": "sha256:3bc9489ea4d1a68ab205405c6288e18aa9f398ff822055edb2a0eed5100a95b9"
+      "exampleSha256": "sha256:410ba598764a8d4866355aad95d956fd7cd5d7f0611775a9da4cd9574b913fd3"
     },
     {
       "kind": "cineweave_codex_color_pipeline_profile",
@@ -442,7 +442,7 @@
       "schema": "schemas/control-benchmark.schema.json",
       "schemaSha256": "sha256:ee7f6b4f6cfe679ee0647fa90a9c4c8fd76ddeb89837a6510494b3e6fb9013a3",
       "example": "examples/control-benchmark.json",
-      "exampleSha256": "sha256:820482cf0d29d7be765aed470d6e9bb2b0e4c052e2be85705a2a61740c8ab768"
+      "exampleSha256": "sha256:b100ed6abd32f53aa9a851bf0f29f712b4311f480d6cce6f37871e8b40f55e44"
     },
     {
       "kind": "cineweave_codex_control_benchmark_review",

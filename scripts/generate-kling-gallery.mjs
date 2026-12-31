@@ -2,7 +2,7 @@
 // Build the private offline copy from the local frames and stills. Never fetch or distribute media.
 import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { readStyleInventory, VIDEO_MODELS } from "../skills/cineweave-director/scripts/read-style-card.mjs";
+import { matchesFrameHeader, readStyleInventory, VIDEO_MODELS } from "../skills/cineweave-director/scripts/read-style-card.mjs";
 
 const all = process.argv.includes("--all");
 const kling = new URL("../.build/kling-style-library/", import.meta.url);
@@ -26,9 +26,7 @@ for (const { id, name, text, revision, family, style, stylePrompt, aliases, fit 
     const file = 'frames/' + id + '-' + label + (image ? '.jpg' : '.png');
     if (all && id.startsWith("KL")) await copyFile(new URL(file, kling), new URL(file, root));
     const bytes = await readFile(new URL(file, root));
-    if (image ? bytes.readUInt16BE(0) !== 0xffd8 :
-        bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
-        bytes.readUInt32BE(16) !== width || bytes.readUInt32BE(20) !== height) {
+    if (!matchesFrameHeader(bytes,width,height,Boolean(image))) {
       throw new Error("Unexpected frame format or size: " + file);
     }
     const sha256 = createHash("sha256").update(bytes).digest("hex");

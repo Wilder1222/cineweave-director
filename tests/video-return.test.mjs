@@ -38,6 +38,87 @@ function audioReturn(overrides = {}) {
 function withReturn() { const book = workbook(); book.audioReturns = [audioReturn()]; return book; }
 function check(book, options = { evaluationDate }) { return validateVideoWorkbook(book, options); }
 const codes = (result) => result.errors.map((entry) => entry.code);
+
+function speakingBook(lines, tagged) {
+  const book = workbook(), node = book.nodes[0];
+  node.prompt = node.prompt.replace(dialogue, () => tagged);
+  node.cues = lines.map(([speaker, text], index) => ({
+    ...node.cues[0], id: "D" + (index + 1), startFrame: index * 24, endFrame: index * 24 + 20,
+    speaker, text, authoritativeText: text,
+  }));
+  return book;
+}
+
+test("对白按整句、次数、顺序校验，不能用子串或同一次出现应付多句", () => {
+  for (const [turns, tag] of [
+    [[["姐姐", "走。"]], "不要走。"],
+    [[["姐姐", "走。"]], "走。走。"],
+    [[["姐姐", "走。"]], "走！"],
+    [[["姐姐", "走。"], ["妹妹", "走。"]], "走。"],
+    [[["姐姐", "走。"], ["妹妹", "等。"]], "等。\n走。"],
+    [[["姐姐", "走。"], ["妹妹", "走。"]], "妹妹：走。\n姐姐：走。"],
+  ]) {
+    const result = check(speakingBook(turns, tag));
+    assert.equal(result.valid, false, tag);
+    assert.equal(result.declarationComplete, false);
+    assert.ok(codes(result).includes("DIALOGUE_TAG"), tag);
+  }
+  assert.equal(check(speakingBook([["A", "走。"]], "走。")).declarationComplete, true);
+  assert.equal(check(speakingBook([["姐姐", "走。"], ["妹妹", "走。"]], "姐姐：走。\n妹妹：走。")).declarationComplete, true);
+  const old = check(speakingBook([["A", "走。"]], "甲：走。"));
+  assert.equal(old.valid, true);
+  assert.ok(old.pending.some(x => x.code === "DIALOGUE_SPEAKER_UNVERIFIED"));
+  assert.equal(old.declarationComplete, false);
+});
+
+test("带 ID 的台词投射保留换行和转义，逐句核对说话人、顺序及正文", async () => {
+  const { projectDialogue } = await import("../skills/cineweave-director/scripts/check-video-plan.mjs");
+  const b = speakingBook([["A", "走。\n<停>&"], ["B", "走。"]], "占位");
+  const n = b.nodes[0], before = structuredClone(n.cues);
+  const projected = projectDialogue(n.cues);
+  assert.deepEqual(n.cues, before);
+  assert.match(projected.tag, /&lt;停&gt;&amp;/);
+  n.prompt = n.prompt.replace("<台词>占位</台词>", () => projected.tag);
+  n.dialogueProjection = projected.dialogueProjection;
+  assert.equal(check(b).declarationComplete, true);
+  for (const change of [
+    row => row.reverse(), row => { row[0].cueId = "D2"; }, row => { row[1].speaker = "A"; },
+    row => { row[0].text = "走。"; }, row => row.pop(), row => { row[0] = null; },
+  ]) {
+    const copy = structuredClone(b); change(copy.nodes[0].dialogueProjection);
+    assert.ok(codes(check(copy)).includes("DIALOGUE_PROJECTION"));
+  }
+  const changed = structuredClone(b); changed.nodes[0].prompt = n.prompt.replace("走。", "不要走。");
+  assert.ok(codes(check(changed)).includes("DIALOGUE_TAG"));
+  const unlabeled = workbook(); unlabeled.nodes[0].cues = [];
+  assert.equal(check(unlabeled).declarationComplete, false);
+});
+
+test("同一节点提供 G5 成片窗口时，剪辑时长差须有明确裁切或重定时", () => {
+  const b = workbook(), n = b.nodes[0];
+  Object.assign(n, {shotId:"S1",startFrame:72,endFrame:192});
+  assert.equal(check(b).valid, true);
+  n.endFrame = 96;
+  assert.ok(codes(check(b)).includes("EDIT_DURATION_MISMATCH"));
+  n.editMapping = {mode:"trim",sourceRange:{startFrame:0,durationFrames:24}};
+  assert.ok(codes(check(b)).includes("CUE_OUTSIDE_CUT"));
+  n.cues[0].endFrame = 24;
+  assert.equal(check(b).valid, true);
+  n.editMapping.sourceRange.durationFrames = 120;
+  assert.ok(codes(check(b)).includes("EDIT_DURATION_MISMATCH"));
+  n.editMapping.mode = "retime";
+  assert.equal(check(b).valid, true);
+  assert.ok(check(b).pending.some(x=>x.code==="RETIME_REVIEW"));
+  n.editMapping.sourceRange.startFrame = 1;
+  assert.ok(codes(check(b)).includes("EDIT_MAPPING"));
+  for (const editMapping of [null, {}, {mode:"trim"}, {mode:"jump",sourceRange:{startFrame:0,durationFrames:24}}]) {
+    n.editMapping = editMapping;
+    assert.ok(codes(check(b)).includes("EDIT_MAPPING"));
+  }
+  delete n.editMapping;
+  delete n.startFrame;
+  assert.ok(codes(check(b)).includes("CUT_RANGE"));
+});
 function reject(name, mutate, code) {
   test(name, () => { const book = withReturn(); mutate(book); const result = check(book);
     assert.equal(result.valid, false); assert.ok(codes(result).includes(code), JSON.stringify(result.errors)); });
@@ -233,6 +314,8 @@ test("an explicitly scoped sound bridge can use declared generation handles", ()
   const book = withReturn(), node = book.nodes[0]; node.cues[0].allowHandle = true;
   node.timing = { headFrames: 24, editFrames: 96, tailFrames: 0 };
   const result = check(book); assert.equal(result.valid, true); assert.equal(result.audioReturnChecks?.[0]?.fitsDeclaredWindow, true);
+  assert.ok(result.pending.some(row=>row.code==="HANDLE_REVIEW"));
+  assert.equal(result.declarationComplete,false);
 });
 reject("return IDs are unique across declared returned sources", (book) => {
   book.audioReturns.push(structuredClone(book.audioReturns[0]));

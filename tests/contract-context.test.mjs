@@ -66,6 +66,13 @@ test("CapabilityResolutionPlan public API rejects malformed registries and match
 
 async function validateStructure(ref, document) {
   const index = JSON.parse(await readFile(new URL("index.json", contractRoot), "utf8"));
+  assert.deepEqual(Object.keys(ARTIFACT_ID_FIELDS).sort(), index.contracts.map(x=>x.kind).sort());
+  for (const row of index.contracts) {
+    const id = ARTIFACT_ID_FIELDS[row.kind];
+    if (id === null) { assert.equal(row.kind, "cineweave_codex_image_prompt"); continue; }
+    const schema = JSON.parse(await readFile(new URL(row.schema, contractRoot), "utf8"));
+    assert.ok(Object.hasOwn(schema.properties,id), row.kind);
+  }
   const contract = index.contracts.find((entry) => entry.kind === ref.kind);
   assert.ok(contract, `Missing fixture schema for ${ref.kind}`);
   return validatePayload(fileURLToPath(new URL(contract.schema, contractRoot)), document);

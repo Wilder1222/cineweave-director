@@ -8,9 +8,11 @@ import {
   parseJsonStrict,
   sha256Bytes,
 } from "./canonical-json.mjs";
-import { findExactRegistryMatches, resolveExactArtifact, validateCapabilityResolutionContext } from "./contract-context.mjs";
+import { ARTIFACT_ID_FIELDS, findExactRegistryMatches, resolveExactArtifact, validateCapabilityResolutionContext } from "./contract-context.mjs";
 import { validateProjectionIntegrity } from "./validate-prompt-projection.mjs";
 import { validateShotCompilerContext } from "./validate-shot-compiler.mjs";
+import { validateNode, pointerGet, deepEqual } from "../skills/cineweave-director/scripts/contract-shape.mjs";
+import { checkEditorialTimeline, validateSequenceRhythmSpecSemantics } from "../skills/cineweave-director/scripts/editorial-timeline.mjs";
 
 import { validateStudioInput, validateStudioTask, checkTaskFreshness } from '../skills/cineweave-director/scripts/adapt-studio-input.mjs';
 
@@ -47,46 +49,11 @@ function isWithin(root, candidate) {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
-function unicodeLength(value) {
-  return Array.from(value).length;
-}
-
-function deepEqual(a, b) {
-  return canonicalize(a) === canonicalize(b);
-}
-
 function sameStringSet(actual, expected) {
   if (!Array.isArray(actual) || actual.some((value) => typeof value !== "string")) return false;
   const left = [...actual].sort();
   const right = [...expected].sort();
   return left.length === right.length && left.every((value, index) => value === right[index]);
-}
-
-function typeMatches(value, expected) {
-  if (Array.isArray(expected)) return expected.some((item) => typeMatches(value, item));
-  switch (expected) {
-    case "object": return isObject(value);
-    case "array": return Array.isArray(value);
-    case "string": return typeof value === "string";
-    case "number": return typeof value === "number" && Number.isFinite(value);
-    case "integer": return Number.isInteger(value);
-    case "boolean": return typeof value === "boolean";
-    case "null": return value === null;
-    default: return false;
-  }
-}
-
-function pointerGet(document, pointer) {
-  if (!pointer || pointer === "#") return document;
-  if (!pointer.startsWith("#/")) throw new Error(`Unsupported JSON pointer: ${pointer}`);
-  return pointer.slice(2).split("/").reduce((current, token) => {
-    if (/~(?:[^01]|$)/u.test(token)) throw new Error(`Invalid JSON pointer escape: ${pointer}`);
-    const key = token.replace(/~1/gu, "/").replace(/~0/gu, "~");
-    if (current === undefined || current === null || !Object.hasOwn(Object(current), key)) {
-      throw new Error(`Unresolved JSON pointer: ${pointer}`);
-    }
-    return current[key];
-  }, document);
 }
 
 function validateRefSyntax(refValue, path) {
@@ -214,30 +181,12 @@ function validateSchemaDefinition(schema, path = "$schema", allowDocumentId = fa
   }
 }
 
-function formatValid(value, format) {
-  if (typeof value !== "string") return true;
-  if (format === "date-time") return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/u.test(value) && !Number.isNaN(Date.parse(value));
-  if (format === "date") {
-    if (!/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
-    const parsed = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
-  }
-  if (format === "uri") {
-    try {
-      const parsed = new URL(value);
-      return Boolean(parsed.protocol);
-    } catch {
-      return false;
-    }
-  }
-  return false;
-}
-
 class SchemaLoader {
   constructor(rootSchemaPath) {
     this.rootSchemaPath = resolve(rootSchemaPath);
     this.schemaRoot = dirname(this.rootSchemaPath);
     this.cache = new Map();
+    this.targets = new WeakMap();
   }
 
   async assertReadableSchemaPath(path) {
@@ -267,6 +216,7 @@ class SchemaLoader {
 
     if (schema.$ref !== undefined) {
       const target = await this.resolveRef(schema.$ref, document, schemaPath);
+      this.targets.set(schema, target);
       await this.assertRefClosure(target.schema, target.document, target.path, visited);
     }
     for (const keyword of SINGLE_SUBSCHEMA_KEYWORDS) {
@@ -303,163 +253,6 @@ class SchemaLoader {
     validateSchemaDefinition(schema, `resolved $ref ${JSON.stringify(refValue)}`, schema === document);
     return { schema, document, path: targetPath };
   }
-}
-
-async function validateNode(value, schema, context, path = "$", errors = []) {
-  if (schema === true) return errors;
-  if (schema === false) { errors.push(`${path} is forbidden by a false schema`); return errors; }
-  if (!isObject(schema)) return errors;
-
-  if (schema.$ref !== undefined) {
-    const activeReferences = context.activeReferences;
-    const referenceKey = `${context.schemaPath}\0${schema.$ref}\0${path}`;
-    if (!activeReferences.has(referenceKey)) {
-      activeReferences.add(referenceKey);
-      try {
-        const target = await context.loader.resolveRef(schema.$ref, context.document, context.schemaPath);
-        await validateNode(value, target.schema, { ...context, document: target.document, schemaPath: target.path }, path, errors);
-      } finally {
-        activeReferences.delete(referenceKey);
-      }
-    }
-  }
-
-  if (schema.allOf) {
-    for (const sub of schema.allOf) await validateNode(value, sub, context, path, errors);
-  }
-  if (schema.anyOf) {
-    const results = [];
-    for (const sub of schema.anyOf) {
-      const branch = [];
-      await validateNode(value, sub, context, path, branch);
-      results.push(branch);
-    }
-    if (!results.some((branch) => branch.length === 0)) errors.push(`${path} must match at least one anyOf branch`);
-  }
-  if (schema.oneOf) {
-    let matches = 0;
-    for (const sub of schema.oneOf) {
-      const branch = [];
-      await validateNode(value, sub, context, path, branch);
-      if (branch.length === 0) matches += 1;
-    }
-    if (matches !== 1) errors.push(`${path} must match exactly one oneOf branch (matched ${matches})`);
-  }
-  if (schema.not) {
-    const branch = [];
-    await validateNode(value, schema.not, context, path, branch);
-    if (branch.length === 0) errors.push(`${path} must not match the forbidden schema`);
-  }
-  if (schema.if) {
-    const conditionErrors = [];
-    await validateNode(value, schema.if, context, path, conditionErrors);
-    if (conditionErrors.length === 0 && schema.then) await validateNode(value, schema.then, context, path, errors);
-    if (conditionErrors.length > 0 && schema.else) await validateNode(value, schema.else, context, path, errors);
-  }
-
-  if (schema.const !== undefined && !deepEqual(value, schema.const)) {
-    errors.push(`${path} must equal ${JSON.stringify(schema.const)}`);
-    return errors;
-  }
-  if (schema.enum && !schema.enum.some((item) => deepEqual(item, value))) {
-    errors.push(`${path} must be one of ${schema.enum.map((item) => JSON.stringify(item)).join(", ")}`);
-    return errors;
-  }
-  if (schema.type !== undefined && !typeMatches(value, schema.type)) {
-    errors.push(`${path} must be of type ${JSON.stringify(schema.type)}`);
-    return errors;
-  }
-
-  if (typeof value === "string") {
-    const length = unicodeLength(value);
-    if (schema.minLength !== undefined && length < schema.minLength) errors.push(`${path} must contain at least ${schema.minLength} characters`);
-    if (schema.maxLength !== undefined && length > schema.maxLength) errors.push(`${path} must contain at most ${schema.maxLength} characters`);
-    if (schema.pattern !== undefined) {
-      const regex = new RegExp(schema.pattern);
-      if (!regex.test(value)) errors.push(`${path} must match ${schema.pattern}`);
-    }
-    if (schema.format && !formatValid(value, schema.format)) errors.push(`${path} must satisfy format ${schema.format}`);
-  }
-
-  if (typeof value === "number" && Number.isFinite(value)) {
-    if (schema.minimum !== undefined && value < schema.minimum) errors.push(`${path} must be >= ${schema.minimum}`);
-    if (schema.maximum !== undefined && value > schema.maximum) errors.push(`${path} must be <= ${schema.maximum}`);
-    if (schema.exclusiveMinimum !== undefined && value <= schema.exclusiveMinimum) errors.push(`${path} must be > ${schema.exclusiveMinimum}`);
-    if (schema.exclusiveMaximum !== undefined && value >= schema.exclusiveMaximum) errors.push(`${path} must be < ${schema.exclusiveMaximum}`);
-    if (schema.multipleOf !== undefined && Math.abs(value / schema.multipleOf - Math.round(value / schema.multipleOf)) > 1e-12) errors.push(`${path} must be a multiple of ${schema.multipleOf}`);
-  }
-
-  if (Array.isArray(value)) {
-    if (schema.minItems !== undefined && value.length < schema.minItems) errors.push(`${path} must contain at least ${schema.minItems} items`);
-    if (schema.maxItems !== undefined && value.length > schema.maxItems) errors.push(`${path} must contain at most ${schema.maxItems} items`);
-    if (schema.uniqueItems) {
-      const seen = new Set();
-      value.forEach((item, index) => {
-        const key = canonicalize(item);
-        if (seen.has(key)) errors.push(`${path}[${index}] duplicates an earlier item`);
-        seen.add(key);
-      });
-    }
-    if (schema.prefixItems) {
-      for (let index = 0; index < Math.min(value.length, schema.prefixItems.length); index += 1) {
-        await validateNode(value[index], schema.prefixItems[index], context, `${path}[${index}]`, errors);
-      }
-    }
-    if (schema.items !== undefined) {
-      const start = Array.isArray(schema.prefixItems) ? schema.prefixItems.length : 0;
-      for (let index = start; index < value.length; index += 1) {
-        await validateNode(value[index], schema.items, context, `${path}[${index}]`, errors);
-      }
-    }
-    if (schema.contains !== undefined) {
-      let matches = 0;
-      for (let index = 0; index < value.length; index += 1) {
-        const branch = [];
-        await validateNode(value[index], schema.contains, context, `${path}[${index}]`, branch);
-        if (branch.length === 0) matches += 1;
-      }
-      const minContains = schema.minContains ?? 1;
-      if (matches < minContains) errors.push(`${path} must contain at least ${minContains} item(s) matching contains schema`);
-      if (schema.maxContains !== undefined && matches > schema.maxContains) {
-        errors.push(`${path} must contain at most ${schema.maxContains} item(s) matching contains schema`);
-      }
-    }
-  }
-
-  if (isObject(value)) {
-    const keys = Object.keys(value);
-    if (schema.minProperties !== undefined && keys.length < schema.minProperties) errors.push(`${path} must contain at least ${schema.minProperties} properties`);
-    if (schema.maxProperties !== undefined && keys.length > schema.maxProperties) errors.push(`${path} must contain at most ${schema.maxProperties} properties`);
-    for (const required of schema.required || []) {
-      if (!Object.hasOwn(value, required)) errors.push(`${path}.${required} is required`);
-    }
-    const properties = schema.properties || {};
-    for (const [key, child] of Object.entries(value)) {
-      const propertyMatched = Object.hasOwn(properties, key);
-      if (propertyMatched) await validateNode(child, properties[key], context, `${path}.${key}`, errors);
-
-      const patternMatches = schema.patternProperties
-        ? Object.entries(schema.patternProperties).filter(([pattern]) => new RegExp(pattern).test(key))
-        : [];
-      for (const [, sub] of patternMatches) await validateNode(child, sub, context, `${path}.${key}`, errors);
-
-      if (!propertyMatched && patternMatches.length === 0) {
-        if (schema.additionalProperties === false) errors.push(`${path}.${key} is not allowed`);
-        else if (isObject(schema.additionalProperties) || typeof schema.additionalProperties === "boolean") {
-          await validateNode(child, schema.additionalProperties, context, `${path}.${key}`, errors);
-        }
-      }
-    }
-    if (schema.dependentRequired) {
-      for (const [key, dependencies] of Object.entries(schema.dependentRequired)) {
-        if (Object.hasOwn(value, key)) {
-          for (const dependency of dependencies) if (!Object.hasOwn(value, dependency)) errors.push(`${path}.${dependency} is required when ${key} is present`);
-        }
-      }
-    }
-  }
-
-  return errors;
 }
 
 function validatePromptProjectionPlanSemantics(payload, errors) {
@@ -838,138 +631,37 @@ function validateTemporalSpecSemantics(payload, errors) {
   }
 }
 
-function validateSequenceRhythmSpecSemantics(payload, errors) {
-  const timebase = payload.timebase ?? {};
-  if (Number.isSafeInteger(timebase.numerator) && timebase.numerator > 0
-      && Number.isSafeInteger(timebase.denominator) && timebase.denominator > 0) {
-    let a = timebase.numerator;
-    let b = timebase.denominator;
-    while (b !== 0) [a, b] = [b, a % b];
-    if (a !== 1) errors.push("$.timebase numerator/denominator must be reduced to lowest terms");
-  }
-
-  const policy = payload.shotDurationPolicy ?? {};
-  if (Number.isSafeInteger(policy.minimumFrames) && Number.isSafeInteger(policy.preferredFrames)
-      && Number.isSafeInteger(policy.maximumFrames)
-      && !(policy.minimumFrames <= policy.preferredFrames && policy.preferredFrames <= policy.maximumFrames)) {
-    errors.push("$.shotDurationPolicy must satisfy minimumFrames <= preferredFrames <= maximumFrames");
-  }
-
-  const windows = Array.isArray(payload.shotWindows) ? payload.shotWindows : [];
-  const windowById = new Map();
-  let previousOrder = 0;
-  let previousEnd = -1;
-  for (const [index, window] of windows.entries()) {
-    if (!isObject(window)) continue;
-    const label = `$.shotWindows[${index}]`;
-    if (typeof window.shotId === "string") {
-      if (windowById.has(window.shotId)) errors.push(`${label}.shotId must be unique`);
-      else windowById.set(window.shotId, { window, index });
-    }
-    if (Number.isSafeInteger(window.order)) {
-      if (window.order <= previousOrder) errors.push(`${label}.order must be strictly increasing`);
-      previousOrder = window.order;
-    }
-    if (!Number.isSafeInteger(window.startFrame) || !Number.isSafeInteger(window.endFrame)) continue;
-    if (window.startFrame > window.endFrame) errors.push(`${label}.startFrame must not exceed endFrame (inclusive window)`);
-    if (index === 0 && window.startFrame !== 0) errors.push(`${label}.startFrame must begin at zero`);
-    if (index > 0 && window.startFrame <= previousEnd) errors.push(`${label}.startFrame must follow ordered, non-overlapping windows`);
-    else if (index > 0 && window.startFrame !== previousEnd + 1) errors.push(`${label}.startFrame must equal the preceding endFrame + 1 for continuous inclusive windows`);
-    // Preferred length expresses a choice; only the declared minimum and maximum
-    // constrain a window. Inclusive indexing makes start === end one valid frame.
-    const length = window.endFrame - window.startFrame + 1;
-    if (length > 0 && Number.isSafeInteger(policy.minimumFrames) && Number.isSafeInteger(policy.maximumFrames)
-        && (length < policy.minimumFrames || length > policy.maximumFrames)) {
-      errors.push(`${label} inclusive duration must be within shotDurationPolicy minimumFrames..maximumFrames`);
-    }
-    previousEnd = window.endFrame;
-  }
-
-  const phases = Array.isArray(payload.tempoPhases) ? payload.tempoPhases : [];
-  const phaseIds = new Set();
-  const coveredShotIds = new Set();
-  previousOrder = 0;
-  for (const [index, phase] of phases.entries()) {
-    if (!isObject(phase)) continue;
-    const label = `$.tempoPhases[${index}]`;
-    if (typeof phase.phaseId === "string") {
-      if (phaseIds.has(phase.phaseId)) errors.push(`${label}.phaseId must be unique`);
-      phaseIds.add(phase.phaseId);
-    }
-    if (Number.isSafeInteger(phase.order)) {
-      if (phase.order <= previousOrder) errors.push(`${label}.order must be strictly increasing`);
-      previousOrder = phase.order;
-    }
-    for (const [shotIndex, shotId] of (Array.isArray(phase.shotIds) ? phase.shotIds : []).entries()) {
-      if (!windowById.has(shotId)) errors.push(`${label}.shotIds[${shotIndex}] references a missing shotWindow ${shotId}`);
-      else coveredShotIds.add(shotId);
-    }
-  }
-  for (const [shotId, { index }] of windowById) {
-    if (!coveredShotIds.has(shotId)) errors.push(`$.shotWindows[${index}].shotId must be covered by a tempoPhase`);
-  }
-
-  for (const [index, point] of (Array.isArray(payload.breathingPoints) ? payload.breathingPoints : []).entries()) {
-    if (!isObject(point)) continue;
-    const label = `$.breathingPoints[${index}]`;
-    const entry = windowById.get(point.shotId);
-    if (!entry) errors.push(`${label}.shotId references a missing shotWindow ${point.shotId}`);
-    else if (Number.isSafeInteger(point.frame)
-        && (point.frame < entry.window.startFrame || point.frame > entry.window.endFrame)) {
-      errors.push(`${label}.frame must be within its shotWindow inclusive bounds`);
-    }
-  }
-
-  for (const [index, transition] of (Array.isArray(payload.transitions) ? payload.transitions : []).entries()) {
-    if (!isObject(transition)) continue;
-    const label = `$.transitions[${index}]`;
-    const from = windowById.get(transition.fromShotId);
-    const to = windowById.get(transition.toShotId);
-    if (!from) errors.push(`${label}.fromShotId references a missing shotWindow ${transition.fromShotId}`);
-    if (!to) errors.push(`${label}.toShotId references a missing shotWindow ${transition.toShotId}`);
-    if (from && to && to.index !== from.index + 1) errors.push(`${label} must connect distinct, forward-adjacent shotWindows`);
-  }
-}
-
-async function validateSequenceRhythmContext(payload, artifacts, loader, errors, unverified) {
+async function validateStoryboardContext(payload, artifacts, loader, errors, unverified) {
   const ref = payload.storyboardRef;
-  const coverageLabel = "$.validation.storyboardShotsCovered";
+  const editorial = payload.kind === "cineweave_codex_editorial_timeline_plan";
+  const coverageLabel = editorial ? "$.storyboardRef" : "$.validation.storyboardShotsCovered";
   const unavailable = (reason) => unverified.push(`${coverageLabel}: ${reason}`);
-  const matches = findExactRegistryMatches(ref, artifacts);
-  if (matches.length !== 1) {
-    unavailable("exact storyboard registry binding unavailable or ambiguous; only local phase/window closure was checked");
-    if (matches.length > 1) errors.push("$.storyboardRef: ambiguous registry binding");
+  const resolved = await resolveExactArtifact(ref, {
+    artifacts, label:"$.storyboardRef", validateStructure:(r,d)=>validateContextStructure(r,d,loader),
+  });
+  if (!resolved.document) {
+    errors.push(...resolved.errors);
+    if (resolved.errors.some(e=>/storyboardId identity|document version mismatch/u.test(e)))
+      errors.push("$.storyboardRef: document storyboardId or version does not match the exact reference");
+    unavailable("exact storyboard registry binding unavailable or invalid; only local closure was checked");
     return;
   }
-  const document = matches[0].document;
-  if (!isObject(document) || document.kind !== ref.kind || sha256Bytes(canonicalize(document)) !== ref.contentHash) {
-    errors.push("$.storyboardRef: document kind or JCS content hash does not match the exact reference");
-    unavailable("the supplied storyboard identity/hash could not be verified");
-    return;
-  }
-  if (document.storyboardId !== ref.id || document.version !== ref.version) {
-    errors.push("$.storyboardRef: document storyboardId or version does not match the exact reference");
-    unavailable("the supplied storyboard identity/version could not be verified");
-    return;
-  }
-
-  // Require the actual contract body, rather than trusting a matching-hash summary
-  // or its validation booleans. RepairPlan retains its existing context behavior.
-  const schemaPath = resolve(dirname(loader.rootSchemaPath), "storyboard-output.schema.json");
-  const schema = await loader.load(schemaPath);
-  await loader.assertRefClosure(schema, schema, schemaPath);
-  const upstreamErrors = [];
-  await validateNode(document, schema, { loader, document: schema, schemaPath, activeReferences: new Set() }, "$", upstreamErrors);
-  if (upstreamErrors.length) {
-    errors.push(...upstreamErrors.map((error) => `$.storyboardRef: upstream document ${error}`));
-    unavailable("the supplied storyboard contract body is invalid");
-    return;
-  }
-
+  const document = resolved.document;
   const shotIds = document.shots.map((shot) => shot.shotId);
   if (new Set(shotIds).size !== shotIds.length || document.shots.some((shot, index) => shot.order !== index + 1)) {
     errors.push("$.storyboardRef: upstream shots must have unique shotId values and contiguous ordered entries");
     unavailable("the supplied storyboard shot list is ambiguous or unordered");
+    return;
+  }
+  if (editorial) {
+    if (document.worldId !== payload.worldId) errors.push("$.storyboardRef: 分镜与剪辑计划的世界不一致。");
+    const shots = new Map(document.shots.map(shot=>[shot.shotId,shot]));
+    for (const [i,track] of payload.tracks.entries()) for (const [j,segment] of track.segments.entries()) {
+      if (segment.segmentType==="gap") continue;
+      const expected=shots.get(segment.shotId)?.shotSpecRef;
+      if (!expected || canonicalize(expected)!==canonicalize(segment.shotSpecRef))
+        errors.push(`$.tracks[${i}].segments[${j}].shotSpecRef: 镜号或镜头引用与精确分镜不一致。`);
+    }
     return;
   }
   const windowIds = payload.shotWindows.map((window) => window.shotId);
@@ -977,6 +669,30 @@ async function validateSequenceRhythmContext(payload, artifacts, loader, errors,
     errors.push("$.shotWindows must cover every exact storyboard shot once, with no missing or extra shots");
   } else if (windowIds.some((shotId, index) => shotId !== shotIds[index])) {
     errors.push("$.shotWindows order must match the exact storyboard shot order");
+  }
+}
+
+async function validateEditorialSources(payload,artifacts,loader,errors,unverified) {
+  const checked = new Set();
+  for (const [i,track] of payload.tracks.entries()) for (const [j,segment] of track.segments.entries()) {
+    for (const key of ["shotSpecRef","temporalSpecRef"]) {
+      const ref=segment[key];
+      if (!ref || checked.has(canonicalize(ref))) continue;
+      checked.add(canonicalize(ref));
+      const label=`$.tracks[${i}].segments[${j}].${key}`;
+      if (!findExactRegistryMatches(ref,artifacts).length) {
+        unverified.push(`${label}: 缺少准确的来源正文。`);
+        continue;
+      }
+      const resolved=await resolveExactArtifact(ref,{
+        label,artifacts,validateStructure:async (r,doc)=>{
+          const structure=await validateContextStructure(r,doc,loader);
+          if (structure.valid && key==="temporalSpecRef") validateTemporalSpecSemantics(doc,structure.errors);
+          return structure.errors;
+        },
+      });
+      errors.push(...resolved.errors);unverified.push(...resolved.unverified);
+    }
   }
 }
 
@@ -1093,37 +809,48 @@ function validateRepairPlanSemantics(payload, errors) {
 
 // The supplied registry binds exact refs to documents; hashes use JCS UTF-8,
 // independently of the raw-byte distribution index. This does not prove media.
-function validateRepairContext(payload, artifacts, errors, unverified) {
-  const resolveRef = (ref, label) => {
-    const matches = findExactRegistryMatches(ref, artifacts);
-    if (matches.length !== 1) {
-      unverified.push(`${label}: exact registry binding unavailable or ambiguous`);
-      if (matches.length > 1) errors.push(`${label}: ambiguous registry binding`);
-      return null;
-    }
-    const document = matches[0].document;
-    if (!isObject(document) || document.kind !== ref.kind || sha256Bytes(canonicalize(document)) !== ref.contentHash) {
-      errors.push(`${label}: document kind or JCS content hash does not match the exact reference`);
-      return null;
-    }
-    if (document.version !== undefined && document.version !== ref.version) errors.push(`${label}: document version mismatch`);
-    return document;
-  };
-  const review = resolveRef(payload.sourceReviewRef, "sourceReviewRef");
-  const target = resolveRef(payload.targetRef, "targetRef");
+async function validateRepairContext(payload, artifacts, errors, unverified, loader) {
+  const source = await resolveExactArtifact(payload.sourceReviewRef, {
+    artifacts, label: "sourceReviewRef",
+    async validateStructure(ref, review) {
+      const result = await validateContextStructure(ref, review, loader);
+      validateCreativeReviewSemantics(review, result.errors);
+      const finding = Array.isArray(review.findings) && review.findings.find(row => row?.findingId === payload.findingId);
+      if (finding && !["warn", "fail"].includes(finding.status)) result.errors.push("$.findingId must identify a warn or fail finding");
+      return result.errors;
+    },
+  });
+  errors.push(...source.errors);
+  unverified.push(...source.unverified);
+  if (source.status === "invalid") return;
+  const review = source.document;
   if (review) {
-    if (review.reviewId !== payload.sourceReviewRef.id) errors.push("sourceReviewRef: review ID mismatch");
     if (review.status !== "completed") errors.push("sourceReviewRef: repair requires a completed source review");
     const findings = (Array.isArray(review.findings) ? review.findings : []).filter((item) => item?.findingId === payload.findingId);
     if (findings.length !== 1) errors.push("$.findingId must resolve to exactly one source review finding");
     else {
       const finding = findings[0];
-      if (!["warn", "fail"].includes(finding.status)) errors.push("$.findingId must identify a warn or fail finding");
       if (finding.domain !== payload.domain) errors.push("$.domain must match the source finding owner");
     }
     if (!(Array.isArray(review.targetRefs) ? review.targetRefs : []).some((ref) => deepEqual(ref, payload.targetRef))) unverified.push("targetRef: upstream repair target relationship to reviewed targets needs domain review");
   }
-  if (target) {
+  // The source resolver has checked registry shape and uniqueness. Older
+  // callers supply pointer-only target fragments without native ID/version.
+  const ref = payload.targetRef;
+  const target = findExactRegistryMatches(ref, artifacts)[0]?.document;
+  if (!target) unverified.push("targetRef: exact registry binding unavailable");
+  else if (target.kind !== ref.kind || sha256Bytes(canonicalize(target)) !== ref.contentHash) {
+    errors.push("targetRef: document kind or JCS content hash does not match the exact reference");
+  } else {
+    const field = Object.hasOwn(ARTIFACT_ID_FIELDS, ref.kind) ? ARTIFACT_ID_FIELDS[ref.kind] : null;
+    if (field && Object.hasOwn(target, field) && target[field] !== ref.id) errors.push(`targetRef: ${field} identity mismatch`);
+    if (target.version !== undefined && target.version !== ref.version) errors.push("targetRef: document version mismatch");
+    if (target.contractVersion !== undefined && Object.hasOwn(ARTIFACT_ID_FIELDS, ref.kind)) {
+      const structure = await validateContextStructure(ref, target, loader);
+      errors.push(...structure.errors.map(e => "targetRef: " + e));
+    } else unverified.push("targetRef: full target contract unavailable; only declared fields and pointer checked");
+    if (!field || target[field] === undefined || target.version === undefined)
+      unverified.push("targetRef: missing native identity or version remains registry-declared");
     try { pointerGet(target, `#${payload.change.targetPath}`); }
     catch { errors.push("$.change.targetPath does not resolve in the supplied target document"); }
   }
@@ -1196,6 +923,10 @@ function validateContractSemantics(payload, schema, errors, contracts, unverifie
   if (!isObject(payload) || payload.kind !== schemaKind) return;
   if (schemaKind === "cineweave_codex_script_scene") validateScriptSceneSemantics(payload, errors, unverified);
   if (schemaKind === "cineweave_codex_beat_sheet") validateBeatSheetSemantics(payload, errors);
+  if (schemaKind === "cineweave_codex_editorial_timeline_plan") {
+    for (const {code,path,message} of checkEditorialTimeline(payload).errors) errors.push(`${path} [${code}] ${message}`);
+    unverified.push("剪辑计划只核对声明和区间。媒体内容、套底、变速效果与导出结果仍须另行验证。");
+  }
   if (["cineweave_codex_script_scene", "cineweave_codex_beat_sheet"].includes(schemaKind)) {
     unverified.push("Literary quality, character knowledge, causal logic, spatial coherence, and preservation of locked wording require reading the full text and authoritative sources; local structural checks do not verify them");
   }
@@ -1255,7 +986,7 @@ async function validateContextStructure(ref, source, loader) {
     const schema = await loader.load(schemaPath);
     await loader.assertRefClosure(schema, schema, schemaPath);
     if (schema.properties?.kind?.const !== ref.kind) return { valid: false, errors: ["source schema kind does not match the exact reference"] };
-    await validateNode(source, schema, { loader, document: schema, schemaPath, activeReferences: new Set() }, "$", errors);
+    validateNode(source, schema, {targets: loader.targets, schemaPath, activeReferences: new Set()}, "$", errors);
   } catch (error) {
     errors.push(`source contract structure could not be verified: ${error.message}`);
   }
@@ -1300,9 +1031,8 @@ export async function validatePayload(schemaPath, payload, options = {}) {
   const document = await loader.load(absoluteSchema);
   await loader.assertRefClosure(document, document, absoluteSchema);
   const errors = [];
-  await validateNode(payload, document, {
-    loader,
-    document,
+  validateNode(payload, document, {
+    targets: loader.targets,
     schemaPath: absoluteSchema,
     activeReferences: new Set(),
   }, "$", errors);
@@ -1327,11 +1057,15 @@ export async function validatePayload(schemaPath, payload, options = {}) {
   }
   if (schemaKind === "cineweave_codex_repair_plan" && errors.length === 0) {
     if (options.artifacts !== undefined && !Array.isArray(options.artifacts)) errors.push("artifacts must be an array of exact ref/document bindings");
-    else validateRepairContext(payload, options.artifacts ?? [], errors, unverified);
+    else await validateRepairContext(payload, options.artifacts ?? [], errors, unverified, loader);
   }
-  if (schemaKind === "cineweave_codex_sequence_rhythm_spec" && errors.length === 0) {
+  if (["cineweave_codex_sequence_rhythm_spec","cineweave_codex_editorial_timeline_plan"].includes(schemaKind) && errors.length === 0) {
     if (options.artifacts !== undefined && !Array.isArray(options.artifacts)) errors.push("artifacts must be an array of exact ref/document bindings");
-    else await validateSequenceRhythmContext(payload, options.artifacts ?? [], loader, errors, unverified);
+    else {
+      await validateStoryboardContext(payload, options.artifacts ?? [], loader, errors, unverified);
+      if (schemaKind==="cineweave_codex_editorial_timeline_plan" && !errors.length)
+        await validateEditorialSources(payload,options.artifacts ?? [],loader,errors,unverified);
+    }
   }
   return { valid: errors.length === 0, errors, unverified, schema: document.$id || absoluteSchema, payload };
 }

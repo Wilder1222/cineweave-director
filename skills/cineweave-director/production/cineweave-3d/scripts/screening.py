@@ -15,6 +15,8 @@ sys.dont_write_bytecode = True
 import cw
 import production
 import proof
+import candidate_cut
+from timeline import read
 
 
 def require(condition, message):
@@ -45,8 +47,56 @@ def scan(paths, row, size):
                     if k != "hold" or b - a >= 2]
 
 
+def inspect_candidates(folder):
+    receipt = read(folder / "candidate-cut.json")
+    plan = receipt["plan"]
+    require(plan["format"] == candidate_cut.FORMAT and receipt["verdict"] == "needs_visual_review"
+            and receipt["fingerprint"] == production.fingerprint(plan)
+            and candidate_cut.identifier(plan["workId"]) and cw.ident(plan["jobId"])
+            and Fraction(plan["fps"]) > 0 and plan["audioMode"] in ("source", "mix", "mute", "silent"),
+            "Invalid candidate plan")
+    candidate_cut.layout(plan["shots"], plan["frames"], {k: v["frames"] for k, v in plan["media"].items()})
+    candidate_cut.check_shared_media(plan["shots"],plan["media"])
+    movie = folder / "review.mp4"
+    require(movie.resolve().parent == folder and receipt["movie"]["sha256"] == cw.sha(movie), "Movie mismatch")
+    frames = folder / "frames"
+    require(frames.resolve().parent == folder, "Frame folder outside cut")
+    paths = []
+    for i in range(plan["frames"]):
+        p = frames / f"{i:06d}.png"
+        require(p.resolve().parent == frames, "Frame outside cut")
+        paths.append((p,cw.sha(p)))
+    require(receipt["sequence"] == production.fingerprint([h for _,h in paths]), "Frame mismatch")
+    rows, flags, pixels, status, clips, cues = [], [], {}, [], [], []
+    for source in plan["shots"]:
+        key, parts = source["shotId"], source["segments"]
+        start, end = source["cut"]
+        boundaries = sorted({v-start for p in parts for v in
+                             (p["timelineWindow"][0], p["timelineWindow"][1]-1)})
+        row = dict(shot=key, version=f"v{source['revision']:03d}", start=start, end=end,
+                   first=0, last=end-start-1, review=boundaries, segments=parts)
+        for cue in source.get("markers",[]):
+            cues.append(dict(shot=key, frame=cue["timelineWindow"][0]-start, **cue))
+        for at in source.get("breathingFrames",[]):
+            cues.append(dict(shot=key, frame=at-start, track="breathing", timelineWindow=[at,at+1]))
+        rows.append(row)
+        pixels[key], findings = scan(paths[start:end], dict(shot=key, source_start=0), (plan["width"],plan["height"]))
+        flags.extend(findings)
+        status.append(dict(sequence=production.fingerprint(pixels[key])))
+        clips.append(dict(shot=key, version=row["version"], lock=production.fingerprint(parts)))
+    identity = dict(workId=plan["workId"], jobId=plan["jobId"], plan=receipt["fingerprint"],
+                    movie=receipt["movie"]["sha256"], evidence=receipt["sequence"])
+    report = dict(cut=identity, fps=plan["fps"], frames=plan["frames"], shots=rows, candidates=flags,
+                  proofs=[], cues=cues, audioMode=plan["audioMode"], pending=plan["pending"],
+                  verdict="needs_visual_review", mediaVerified=False, productionReady=False)
+    return report, {**plan, "proofs": [], "shots": clips}, {"shots": status}, pixels
+
+
 def inspect(folder):
     folder = folder.resolve()
+    if (folder / "candidate-cut.json").is_file():
+        require(not (folder / "progress.json").exists(), "Ambiguous cut")
+        return inspect_candidates(folder)
     plan = cw.read(folder / "plan.json")
     state = cw.read(folder / "progress.json")
     require(not (folder / "busy").exists() and state["phase"] == "needs_visual_review",
@@ -105,10 +155,21 @@ def inspect(folder):
     return report, plan, state, pixels
 
 
+def segment_at(row, frame):
+    timeline = frame + row["start"] - row["first"]
+    return next(p for p in row["segments"] if p["timelineWindow"][0] <= timeline < p["timelineWindow"][1])
+
+
+def origin(row, frame):
+    part = segment_at(row, frame)
+    return dict(candidateId=part["candidateId"], segmentId=part["segmentId"], revision=int(row["version"][1:]),
+                sourceFrame=part["sourceWindow"][0]+row["start"]+frame-part["timelineWindow"][0])
+
+
 def notes_for(report, path):
     if not path:
         return []
-    doc = cw.read(path)
+    doc = read(path)
     require(doc["format"] == "cineweave.screening-notes/v1" and doc["cut"] == report["cut"]
             and isinstance(doc["issues"], list), "Stale or invalid notes")
     shots = {s["shot"]: s for s in report["shots"]}
@@ -116,24 +177,68 @@ def notes_for(report, path):
     for note in doc["issues"]:
         row = shots.get(note["shot"])
         frame = note["frame"]
-        require(set(note) == {"shot", "frame", "kind", "text"}
+        fields = {"shot", "frame", "kind", "text"}
+        if "audioMode" in report:
+            fields.add("origin")
+        require(set(note) == fields
                 and row and type(frame) is int and row["first"] <= frame <= row["last"]
                 and note["kind"] in ("picture", "audio")
                 and isinstance(note["text"], str) and 0 < len(note["text"].strip()) <= 1000,
                 "Invalid issue or source frame")
+        first, last = row["first"], row["last"]
+        extra = {}
+        if "segments" in row:
+            expected = origin(row,frame)
+            require(production.fingerprint(note["origin"]) == production.fingerprint(expected), "Stale candidate or source frame")
+            start, end = segment_at(row,frame)["timelineWindow"]
+            first, last = start-row["start"], end-row["start"]-1
+            extra["origin"] = expected
         issues.append(dict(shot=row["shot"], frame=frame, kind=note["kind"], text=note["text"].strip(),
                            timeline=row["start"] + frame - row["first"],
-                           check=[max(row["first"], frame - 2), min(row["last"], frame + 2)]))
+                           check=[max(first, frame - 2), min(last, frame + 2)], **extra))
     return issues
+
+
+def compare_segments(report, other, before, after, issues):
+    """Compare pixels in original segment coordinates even when the new split moves."""
+    targets = {(n["shot"],n["origin"]["segmentId"]) for n in issues if n["kind"]=="picture"}
+    changed, outside = [], []
+    for old, new in zip(report["shots"],other["shots"]):
+        shot = old["shot"]
+        j = 0
+        for part in old["segments"]:
+            lo,hi = part["timelineWindow"]
+            dirty, run = False, None
+            for t in range(lo,hi):
+                while t >= new["segments"][j]["timelineWindow"][1]:
+                    j += 1
+                updated = new["segments"][j]
+                i = t-old["start"]
+                if before[shot][i] != after[shot][i]:
+                    dirty = True
+                    if run is None:
+                        run = [t,t+1]
+                        changed.append(dict(shot=shot, segmentId=part["segmentId"], timelineWindow=run))
+                    else:
+                        run[1] = t+1
+                else:
+                    run = None
+                dirty |= (part["candidateId"] != updated["candidateId"] or
+                          part["sourceWindow"][0]-lo != updated["sourceWindow"][0]-updated["timelineWindow"][0])
+            if dirty and (shot,part["segmentId"]) not in targets:
+                outside.append(dict(shot=shot,segmentId=part["segmentId"],timelineWindow=[lo,hi]))
+    return dict(changedFrameRanges=changed, unexpectedSegments=outside)
 
 
 def compare(original, revision, issues):
     report, plan, state, pixels = original
     other, new, progress, updated = revision
-    require(plan["jobId"] != new["jobId"]
+    clips = "audioMode" in report
+    ignore = {"version", "segments", "review"} if clips else {"version"}
+    require(clips == ("audioMode" in other) and plan["jobId"] != new["jobId"]
             and all(plan[k] == new[k] for k in ("workId", "fps", "frames", "width", "height", "proofs"))
-            and [{k: v for k, v in row.items() if k != "version"} for row in report["shots"]]
-            == [{k: v for k, v in row.items() if k != "version"} for row in other["shots"]],
+            and [{k: v for k, v in row.items() if k not in ignore} for row in report["shots"]]
+            == [{k: v for k, v in row.items() if k not in ignore} for row in other["shots"]],
             "Expected a new cut with matching timeline and review frames")
     targets = {n["shot"] for n in issues if n["kind"] == "picture"}
     changed, unchanged, unexpected, pending = [], [], [], []
@@ -144,25 +249,34 @@ def compare(original, revision, issues):
         (changed if differs else unchanged).append(key)
         if differs and key not in targets:
             unexpected.append(key)
-        if key in targets and int(after["version"][1:]) <= int(before["version"][1:]):
+        if key in targets and (not clips or before["lock"] == after["lock"]) and int(after["version"][1:]) <= int(before["version"][1:]):
             pending.append(key)
     for note in issues:
+        if clips:
+            row = next(s for s in other["shots"] if s["shot"] == note["shot"])
+            note["revisionOrigin"] = origin(row,note["frame"])
         if note["kind"] == "picture":
             key = note["shot"]
             index = note["frame"] - next(r["first"] for r in report["shots"] if r["shot"] == key)
             note["pixels_changed"] = pixels[key][index] != updated[key][index]
-    sound = plan["audio"] != new["audio"]
+    sound = plan["audio"] != new["audio"] or plan.get("audioMode") != new.get("audioMode")
     if sound and not any(n["kind"] == "audio" for n in issues):
         unexpected.append("audio mix")
+    detail = compare_segments(report,other,pixels,updated,issues) if clips else {}
+    for part in detail.get("unexpectedSegments",[]):
+        if part["shot"] in targets:
+            unexpected.append(part["shot"]+"/"+str(part["segmentId"]))
     return dict(cut=other["cut"], shots=other["shots"], changed=changed, unchanged=unchanged,
                 unexpected=unexpected, version_not_advanced=pending, audio_plan_changed=sound,
-                candidates=other["candidates"], cues=other["cues"])
+                candidates=other["candidates"], cues=other["cues"], **detail,
+                **({"audioMode": other["audioMode"], "pending": other["pending"]} if clips else {}))
 
 
 def media(folder, output):
     def url(path):
         return quote(Path(os.path.relpath(path.resolve(), output.parent.resolve())).as_posix())
-    return dict(movie=url(folder / "review.mp4"), shots=url(folder.parent.parent / "shots"))
+    return dict(movie=url(folder / "review.mp4"), shots=url(folder / "frames" if
+                (folder / "candidate-cut.json").is_file() else folder.parent.parent / "shots"))
 
 
 def main():
@@ -192,5 +306,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError) as error:
+    except (OSError, ValueError, KeyError, TypeError, IndexError, ZeroDivisionError) as error:
         sys.exit(str(error))

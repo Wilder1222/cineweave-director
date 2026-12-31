@@ -63,6 +63,62 @@
 
 输入变更使相关候选的旧验收过期，但保留旧记录和已经通过的无关区间。试剪消费来源区间，不能只凭候选总时长拼接。所有窗口声明自己的帧率及端点约定；本页示范检查工作表使用 `[startFrame, endFrame)`，不能混用包含尾帧的契约区间。
 
+## 跨表交接
+
+一份稿只用相应检查器。已有项目表和交付表时，按本次需要组合现有 JSON，无需另填总表。先从作者选定的剧本或冻结的分镜拆解中提取场次和镜号，独立于本次已交文件。缺镜号的场次留在剧本待拆清单，不能靠推断填满。纯文本或单图不要求建表。
+
+以 Skill 根目录为工作目录。最小命令可配合下文的渡口项目表，用这两份输入复现。`baseline.json` 来自选定的剧本范围，也可以传同项目早先冻结的完整项目表。
+
+```json
+[{"episodeId":"E01","sceneId":"E01-A","shotIds":["S01"]}]
+```
+
+`delivery.json` 只含本次成片范围，局部剪辑也从 0 起算。
+
+```json
+{"frameRate":{"numerator":24,"denominator":1},"totalFrames":72,"shots":[{"id":"S01","startFrame":0,"endFrame":72}]}
+```
+
+```sh
+node scripts/check-handoff.mjs --project project.json --baseline baseline.json --delivery delivery.json --scene E01-A
+```
+
+预期本场 `coverageComplete: true`，E02 仍在 `remainingEpisodes`。没有候选及选段时返回 2，保持待审。整片省去 `--scene` 或 `--shot`，核对每个已选集、场、镜的身份和顺序，不能以数量相等替代。两类范围选项不可混用，同类可多次给出。切口之外的紧邻镜保留为外部复查项。缺独立基线时 `coverageComplete` 为 false。工具不能证明基线是否确实涵盖原文。
+
+| 需要核对 | 补给命令的参数 | 使用方式 |
+| --- | --- | --- |
+| 分镜节奏 | `--rhythm rhythm.json` | 本次范围的 `SequenceRhythmSpec` 以 0 开始，含最后一帧。工具将出点加一再与交付核对。和剪辑同时提供时，必须指向同一份分镜、版本及摘要 |
+| 声画计划 | `--video video.json`，可加 `--evaluation-date YYYY-MM-DD` | 复用视频检查器，视频节点写 `shotId`。单节点可只给源时长。多节点拍同一镜须按顺序给成片起止帧，合起来连续覆盖该镜。遵循[源帧与成片帧](video-timing-and-handles.md#源帧与成片帧) |
+| 评审 | `--review review.json` | 对齐本次交付镜序。`reviewComplete` 仅针对 `reviewScope` 中的设计或提示词视角。整镜豁免、未解决项需复核 |
+| 多段采用 | `--timeline timeline.json --bindings bindings.json` | 使用现有 `EditorialTimelinePlan` 的单主画面硬切，绑定条目形如 `{"mediaId":"media.a","candidateId":"A"}`，整体为数组。镜号由候选给出。跨镜共用同一媒体时按每镜登记候选，定位和帧长须一致 |
+| 局部变更 | `--changed-shot S2`、`--changed-asset umbrella` 或 `--impact changes.json` | 前两种明确标出待查镜或整项资产。字段级变化使用[变更影响表](drafts-and-change-impact.md)，沿用同一批生产 ID 与修订。缺依赖、版次不明或输入过期的镜头保留复查 |
+
+**先对齐标识。** 节奏和剪辑会按随包 Schema 校验。跨表共用的镜号以小写字母开头，后接小写字母、数字或 `._-`，共 2 至 160 个字符。示例中的 S2 是人读镜号，正式文件一致写 `s2`。单用项目表仍允许 `S02`。旧表进入正式剪辑前显式核对映射，不自动改写原始 ID。项目镜头修订对应 `shotSpecRef.version`。如有上游正文，在仓库以 `validate-output.mjs --artifacts` 另核精确来源。
+
+**采用只写一次。** 单段可沿用项目表 `adopted:true` 和 `adoptedWindow`。多段拼接时项目表只登记候选和实际返回，同镜各候选的 `adopted:false`、`adoptedWindow:null`。源区间与成片位置只写入剪辑计划。两处都有单段声明时须一致。非等长片段须显式给 `--retime 片段ID`，变速后保持待复查。含叠加、空段、非硬切的正式计划应在剪辑工具复核。
+
+**核对要重听的句子。** 声画节点按整镜设计时只给 `shotId`。确实按某条回片的源帧逐段设计时才加 `candidateId`，此时还会检查等长错位、选错素材。`recheckCues` 从变更镜列出提示 ID、原节点区间、成片区间及所涉各段的源帧。它描述设计意图，未测量实际声音。拼接处的对白要听两侧。变速或声桥无法推出准确帧时保留待核。
+
+**从结果安排下一步。** `shots` 逐镜列出输入、预演、候选、声画节点和采用段。`errors` 为矛盾，先改所属来源。`needsReview` 指出缺依据或需判断的内容。`pendingMedia` 单列仍须实际观看、听审的镜头。`skippedChecks` 列出未提供的输入。变更后从 `affectedShotIds` 找回相关镜头，在 `recheckCuts` 复查镜内与相邻接口。`retainShotIds` 只是本次建议沿用的选段，不替作者批准。退出 1 表示错误，2 表示有待核声明，0 只表示已提供的声明一致。任何退出码都不验证媒体、账号能力、来源权威或成片质量。
+
+### 站台递伞的十二秒试剪
+
+作者要观众看懂姐姐舍不得妹妹。给初看者看无解说的样片，先问“刚才发生了什么？你是从哪里看出来的？”若回答只复述“姐姐说走”，再对照停在两只手和提前切到表情的差别。固定人物、伞柄、轴线、原话和总时长，只改一个切点。没有实际观众时把问题留作测试，勿代填观众答案。
+
+| 成片帧，24 fps | 该镜要读到的变化 | 失败时先查 |
+| --- | --- | --- |
+| S1 `[0,72)` | 车灯扫过站台。妹妹低头，伞还在姐姐手里 | 人物左右、视线与列车声源 |
+| S2 `[72,192)` | 姐姐说“走。”妹妹握稳后，姐姐仍没松手 | 入切时谁先握住，台词和迟疑是否留在采用段里 |
+| S3 `[192,288)` | 妹妹抬眼。两人对望后，姐姐才松手 | 切后仍共同持伞，车门声跨切点连续 |
+
+假定 S2 前半段可用。A 的 `[12,84)` 放在 `[72,144)`，B 的 `[24,72)` 放在 `[144,192)`。两段共 120 帧。若 B 提前松手，只替换后段。复查第 72、144、192 帧两侧的手势、光位、衣袖与声音，首尾镜先沿用。若新角度让迟疑更清楚，保留为创作备选，按[评审与修复](../routes/review-repair.md#评审)收口。可按下式检查，实际文件名按项目替换。
+
+```sh
+node scripts/check-handoff.mjs --project project.json --baseline baseline.json --delivery delivery.json --rhythm rhythm.json --video video.json --timeline timeline.json --bindings bindings.json --review review.json --changed-shot s2
+```
+
+若整镜设计零余量，姐姐的 D1 在该镜 `[15,43)`，则成片 `[87,115)`，对应 A 源帧 `[27,55)`。替换 B 后先核 D1 仍完整，再看姐姐的手在妹妹抬眼前有没有提前离开。有人提出不松手的另一个结尾时，先做短对照，作者采纳后才更改已定的终态。
+
 ## 可选只读工作表
 
 希望核对集／场／镜引用、时期／造型适用范围、资产反查、预演映射与候选输入时，可使用 `cineweave-project-workflow/v1` 工作表：

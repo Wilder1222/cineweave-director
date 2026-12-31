@@ -4,6 +4,8 @@
 
 从 `$cineweave-director` 开始。只有一个画面或一句话，也能和导演[一起找方向](#一起找方向)。有明确交付物时可以直接要成稿。
 
+需要配图的动画默剧也可以直接说“使用 $cineweave-director，写一段无对白动画剧本，附三幅关键帧描述和一张带出处的风格参考图”。宿主提示 Skill 列表超出上下文预算时，点名入口可以减少漏用。关键帧描述是文字，风格参考图来自现有图库。
+
 | 工作流能力 | 何时执行 | 返回入口的结果 |
 | --- | --- | --- |
 | 创意探索 | 短片构思、社媒选题、栏目共创或复盘 | 可比较的试写、跟进反馈的新稿或下一期试验 |
@@ -20,6 +22,8 @@
 多镜头可按[多镜有声审片](skills/cineweave-director/production/cineweave-3d/references/jobs.md#多镜有声审片)顺排本地 PNG 镜头，在指定帧放置 WAV 音效。先用 `cw.py produce cut.json --plan` 核对时间，再执行渲染与合片。
 
 成片可用 [离线审片台](skills/cineweave-director/production/cineweave-3d/references/jobs.md#逐帧批注与返修) 播放、逐帧查看源图、导出批注。返修后并排查看同帧，核对未指定的镜头和声音计划。
+
+当前源码还支持[普通视频候选试剪](skills/cineweave-director/production/cineweave-3d/references/jobs.md#普通视频候选试剪)，无需 Blender。先对照已选剧本查漏场，再把多个候选的可用部分接成一镜。批注保留候选和源帧，返修版可与原版在同一成片帧对照。
 
 ## 一起找方向
 
@@ -82,7 +86,9 @@
 | 参考与修复 | 参考职责分工、可见问题、保留项、最小修改及复查点 |
 
 
-## 3.6 的使用与验证
+## 3.7 的使用与验证
+
+已有剧本、分镜和回片时，可以先做[跨表交接](skills/cineweave-director/references/optional/project-workflow.md#跨表交接)，检查漏镜、台词和采用区间。再用[本地候选试剪](skills/cineweave-director/production/cineweave-3d/references/jobs.md#普通视频候选试剪)对照两版画面，核对改动是否只落在指定片段。
 
 只要一段复制稿、改一句台词或做忠实转换时走快速路径。剧本和分镜按当前阶段交付，完整生产包才展开场次 G0–G7。审查只改用户授权的范围。多轮改稿记录锁定项、暂定项和持物变化，状态重新一致后停止向后修改。
 
@@ -105,7 +111,11 @@
 
 - [多轮共创](skills/cineweave-director/references/routes/brief-world.md#多轮共创)借鉴 [BMad Creative](https://github.com/bmad-code-org/BMAD-METHOD/blob/main/skills/creative/bmad-creative-agent-director/SKILL.md) 的作者反馈与取舍、[Short Film Development](https://github.com/0xhughs/director-skills/blob/main/skills/short-film-development/references/story_development_workflow.md) 的动作与结尾推演、[小红书创作套件](https://github.com/xintu1314/xhs-creator-suite) 的栏目规划与同类内容复盘。直接使用导演入口即可，无需安装这些项目。
 - **剧本自动选风格**　直接给导演剧本或梗概即可。首次创作按[题材、人物关系与关键场面](skills/cineweave-director/references/routes/style.md#从剧本自动推荐视觉风格)给出主推、实际剧情依据与参考画面，再沿用到资产和分镜。指定画风优先，仅正文或局部修订不追加建议。手动复核候选可执行 `node skills/cineweave-director/scripts/read-style-card.mjs --recommend --medium=真人 赛车 决赛 弯道 前任 重逢`。检索只传正向剧情线索，可用 `--exclude=赛车电影` 排除风格。最终选择由导演结合全剧判断。
-- [视频视觉风格库](skills/cineweave-director/references/optional/video-style-presets.md)按视觉风格检索，覆盖 48 组视频原帧与 1 组韩剧剧照。执行 `node skills/cineweave-director/scripts/read-style-card.mjs 三渲二 国风水墨 偶像韩剧 中式古装 中式仙侠` 查看跨模型实例。按编号、原名称或别名可读取单卡。每张卡分别提供风格、首帧及视频提示词。本地素材齐备时，执行 `node scripts/generate-kling-gallery.mjs --all` 重建 `.build/video-style-library/index.html`。原帧按 `frames/SD01-A.png` 等命名，KL 组从原画册读取，独立剧照按 `frames/KR01-A.jpg` 等命名。插件分发文字与来源索引。
+- [视频视觉风格库](skills/cineweave-director/references/optional/video-style-presets.md)按视觉风格检索，含 48 组视频原帧和 2 组独立图片，共 50 张卡、39 种风格。执行 `node skills/cineweave-director/scripts/read-style-card.mjs 三渲二 国风水墨 偶像韩剧 中式古装 中式仙侠` 查看跨模型实例。每张卡分别提供风格、首帧及视频提示词。本地素材齐备时，执行 `node scripts/generate-kling-gallery.mjs --all` 重建 `.build/video-style-library/index.html`。原帧按 `frames/SD01-A.png` 等命名，KL 组从原画册读取，独立图片按 `frames/KR01-A.jpg` 等命名。插件分发文字与来源索引。
+- 首次拆镜可用 `node skills/cineweave-director/scripts/read-style-card.mjs --board --medium=二维 武侠 剑客 水弧`，一次取得分镜要点、常用选镜手法和带出处的候选图。写剧本换用 `--story`，同时写剧本与分镜可并列，已定画风或要求只交正文时加 `--no-style`。
+- 初稿优先按正向线索与卡注选图，同分时再看视线、动作和构图的近义说法。首选卡仍有多张本地图并列时，一次返回这些候选，导演按关键动作选一张，连同对应出处交付。缺图保留原链接。看全组实图用 `--frames HW04`，结构化读取用 `--json --frames HW04`。卡注匹配不代表模型看过这些画面。
+- 分镜命令也接收可见变化和拍法限制，例如 `--board --no-style 手部交接 固定中近景 单镜`。需要指定画法时可传 `--style=马拉松风格`，运动赛事本身不会触发这一科幻动画风格。
+- 读取器从工作目录或项目的 `.build/video-style-library` 检查本地画册。安装版可将 `CW_STYLE_LIBRARY` 指向含 `frames.json` 与 `frames/` 的目录。核对卡片版本、来源、尺寸、文件头和摘要后提供本地图片及原始链接。缺图或不一致时保留原始链接。读取器不下载图片，不将文件校验当成复看。
 
 - [Kling 4.5 动漫风格库](skills/cineweave-director/references/optional/animation-reference-directions.md#kling-45-动漫风格库)含 8 张 KL 卡、24 个公开展示片取帧点与独立的首帧、视频提示词。用 `node skills/cineweave-director/scripts/read-style-card.mjs 剪影动画` 按名称选卡。已有本地原帧时用 `node scripts/generate-kling-gallery.mjs` 重建离线画册 `.build/kling-style-library/index.html`。原尺寸 PNG 存于同目录的 `frames/KL01-A.png` 至 `frames/KL08-C.png`，仅供本地研究，插件只分发卡片与来源定位。
 
@@ -124,10 +134,10 @@
 
 ## 安装与使用
 
-CineWeave Director 3.6.0 使用统一入口 `$cineweave-director`。按版本标签安装，三维工具已随包提供。
+CineWeave Director 3.7.0 使用统一入口 `$cineweave-director`。按版本标签安装，三维工具已随包提供。
 
 ```bash
-codex plugin marketplace add Wilder1222/cineweave-director --ref v3.6.0
+codex plugin marketplace add Wilder1222/cineweave-director --ref v3.7.0
 codex plugin add cineweave-director@cineweave-director
 ```
 
@@ -144,11 +154,14 @@ node skills/cineweave-director/scripts/check-video-plan.mjs workbook.json --eval
 node skills/cineweave-director/scripts/check-shot-review.mjs review.json
 node skills/cineweave-director/scripts/check-shot-review.mjs --camera-language camera-workbook.json
 node skills/cineweave-director/scripts/check-change-impact.mjs impact.json
+node skills/cineweave-director/scripts/check-handoff.mjs --project project.json --baseline baseline.json --delivery delivery.json --timeline timeline.json --bindings bindings.json --changed-shot s2
 ```
 
 交付检查器检查字数、成片时间线与字幕；视频检查器检查节点、参考声明和生成余量；逐镜检查器检查所选视角的覆盖、结论与未决项；[变更影响检查器](skills/cineweave-director/references/optional/drafts-and-change-impact.md#只读变更影响查询)查询声明字段的消费者、传递影响和依赖待审项。它们不验证真实媒体效果或平台能力。
 
 多集短剧、跨时期／多造型人物或恢复制作项目可按需使用[项目与镜头回流](skills/cineweave-director/references/optional/project-workflow.md)索引既有集／场／镜、准确资产版本、整组预演和候选。`--project-workflow` 只读核对声明关系并派生资产反查，保留未展开集、过期输入和未提供媒体，不解析正文来猜业务状态，不自动选用或生成。
+
+用[跨表交接示例](skills/cineweave-director/references/optional/project-workflow.md#跨表交接)试跑一场或一镜，按需追加节奏、声画、评审和变更表。`errors` 指出矛盾，`needsReview` 标出缺失依据，`pendingMedia` 提醒实际看听。`retainShotIds` 给出建议沿用的镜头，`recheckCuts` 和 `recheckCues` 列出应回看的接点与待核声画位置。命令退出 0 也不代表成片验收。
 
 视频工作表可选填[返回音频与采用窗口](skills/cineweave-director/references/optional/video-sound-and-delivery.md)，核对声明的时长、来源区间、同步锚点及指定模板配对。提供评估日期才比较证据查阅日期；填写测量来源或通过时间算术不会提升为实际媒体、测量或权利已验证。
 

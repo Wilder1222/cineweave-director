@@ -395,6 +395,137 @@ class Pipeline(unittest.TestCase):
         self.write("cut.json", doc)
         self.assertIn("outside shot", self.cli("produce", "cut.json", "--plan", code=1))
 
+    def test_candidate_roughcut(self):
+        # Two colours and one isolated click exercise a real decode, trim and
+        # encode across a candidate seam. No Blender or generated media needed.
+        def clip(name, color):
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            f"color={color}:s=96x64:r=24:d=0.5", "-i", "click.wav",
+                            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", name],
+                           cwd=self.root, check=True)
+        with wave.open(str(self.root / "click.wav"), "wb") as stream:
+            stream.setparams((1, 2, 48000, 0, "NONE", ""))
+            stream.writeframes(b"\0\0"*6000 + b"\x00\x40"*500 + b"\0\0"*17500)
+        clip("红色 A.mov", "red")
+        clip("B.mov", "blue")
+        clip("C.mov", "green")
+        skill = SKILL.parents[1]
+        timeline = read(skill / "resources/contracts/examples/editorial-timeline-plan.json")
+        timeline.update(timelineRange=dict(startFrame=0, durationFrames=12),
+                        markers=[], transitions=[], conformStatus="conformed")
+        a, b = timeline["tracks"][0]["segments"]
+        for i, seg in enumerate([a, b]):
+            seg.update(shotId="shot.2", segmentType="media", mediaId="media."+"ab"[i],
+                       shotSpecRef=a["shotSpecRef"] | {"id":"shot.2"},
+                       timelineRange=dict(startFrame=6*i, durationFrames=6),
+                       sourceRange=dict(startFrame=2+i, durationFrames=6))
+            seg.pop("temporalSpecRef", None)
+        fps = dict(numerator=24, denominator=1)
+        scene = dict(id="bridge", shotIds=["shot.2"])
+        self.write("project.json",dict(
+            format="cineweave-project-workflow/v1", canonical=False, projectId="station.1",
+            frameRate=fps, declaredEpisodeIds=["E1"], characters=[], appearances=[], assets=[],
+            episodes=[dict(id="E1", purpose="相遇", entryState="等待", exitState="道别",
+                           source=dict(path="fixture",revision=1), scenes=[scene])],
+            shots=[dict(id="shot.2",revision=1,episodeId="E1",sceneId="bridge",characters=[],assets=[])],
+            previsGroups=[], candidates=[
+                dict(id=k, shotId="shot.2", inputRevision=1, assetInputs=[],
+                     media=dict(locator="fixture:"+k, totalFrames=12), adopted=False, adoptedWindow=None)
+                for k in "ABC"], claims=dict(allEpisodesExpanded=True, mediaComplete=False)))
+        self.write("baseline.json", [dict(episodeId="E1",sceneId="bridge",shotIds=["shot.2"])])
+        self.write("delivery.json", dict(frameRate=fps,totalFrames=12,shots=[dict(id="shot.2",startFrame=0,endFrame=12)]))
+        self.write("timeline.json", timeline)
+        rhythm = read(skill / "resources/contracts/examples/sequence-rhythm-spec.json")
+        rhythm["storyboardRef"]=timeline["storyboardRef"]
+        rhythm["shotDurationPolicy"].update(minimumFrames=6,preferredFrames=12)
+        rhythm["shotWindows"][0].update(shotId="shot.2",endFrame=11)
+        rhythm["tempoPhases"][0]["shotIds"]=["shot.2"]
+        rhythm["breathingPoints"][0].update(shotId="shot.2",frame=9)
+        self.write("rhythm.json",rhythm)
+        tags=["目标","约束","起态","动作","运镜","终态","时长","剪辑余量"]
+        self.write("video.json",dict(format="cineweave-video-workbook/v1",frameRate=fps,nodes=[
+            dict(id="V",shotId="shot.2",type="video_t2v",startFrame=0,endFrame=12,
+                 prompt="<节点>V</节点>"+"".join(f"<{t}>测试</{t}>" for t in tags),
+                 timing=dict(headFrames=0,editFrames=12,tailFrames=0),
+                 cues=[dict(id="contact",track="sound",startFrame=1,endFrame=3)])]))
+        def select(second):
+            self.write("bindings.json", [dict(mediaId="media.a",candidateId="A"),dict(mediaId="media.b",candidateId=second)])
+            command = ["node", skill / "scripts/check-handoff.mjs"]
+            for name in ("project","baseline","delivery","timeline","bindings","rhythm","video"):
+                command.extend(["--"+name,name+".json"])
+            run = subprocess.run(command,cwd=self.root,capture_output=True)
+            self.assertEqual(run.returncode,2,run.stdout+run.stderr)
+            result=json.loads(run.stdout)
+            self.assertTrue(result["valid"] and result["needsReview"])
+            self.write("handoff.json",result)
+            return result
+        original = select("B")
+        def build(job, second, *flags, code=0):
+            return self.cli("roughcut","handoff.json","--out",job,"--job-id",job,
+                            "--media","A=红色 A.mov","--media",f"{second}={second}.mov",*flags,code=code)
+        build("Cut1","B")
+        def review(*args, code=0):
+            return json.loads(self.cli("Cut1",*args,code=code,script=CLI.with_name("screening.py")))
+        report = review("--html","1.html")
+        self.assertEqual(report["frames"],12)
+        self.assertEqual(report["verdict"],"needs_visual_review")
+        self.assertEqual(report["shots"][0]["review"],[0,5,6,11])
+        self.assertEqual(report["audioMode"],"source")
+        self.assertEqual([(c["track"],c["frame"]) for c in report["cues"]],[("sound",1),("breathing",9)])
+        self.assertEqual(report["cues"][0]["cueId"],"contact")
+        self.assertNotIn(str(self.root),(self.root/"1.html").read_text("utf8"))
+        for n,channel in [(5,0),(6,2)]:
+            with Image.open(self.root / "Cut1/frames" / f"{n:06d}.png") as im:
+                self.assertGreater(im.convert("RGB").getpixel((45,25))[channel],220)
+        import array
+        samples=array.array("h",subprocess.check_output(["ffmpeg","-v","error","-i",self.root/"Cut1/review.mp4",
+                                                        "-ac","1","-f","s16le","-"]))
+        self.assertLess(max(map(abs,samples[:1500])),100)
+        for start in (2000,12000):
+            self.assertGreater(max(map(abs,samples[start:start+500])),1000)
+        origin=dict(candidateId="B",segmentId=b["segmentId"],sourceFrame=3,revision=1)
+        issue=dict(shot="shot.2",frame=6,kind="picture",text="接触时提前松手",origin=origin)
+        data=dict(format="cineweave.screening-notes/v1",cut=report["cut"],issues=[issue])
+        self.write("notes.json",data)
+        checked=review("--notes","notes.json")
+        self.assertEqual(checked["issues"][0]["timeline"],6)
+        self.assertEqual(checked["issues"][0]["origin"],origin)
+        self.assertEqual(checked["issues"][0]["check"],[6,8])
+        select("C")
+        build("Cut2","C")
+        compared=review("--notes","notes.json","--against","Cut2","--html","2.html")
+        self.assertEqual(compared["revision"]["changed"],["shot.2"])
+        self.assertEqual(compared["revision"]["unexpected"],[])
+        self.assertEqual(compared["revision"]["unexpectedSegments"],[])
+        self.assertEqual(compared["revision"]["changedFrameRanges"],
+                         [dict(shot="shot.2",segmentId=b["segmentId"],timelineWindow=[6,12])])
+        self.assertTrue(compared["issues"][0]["pixels_changed"])
+        self.assertEqual(compared["issues"][0]["revisionOrigin"]["candidateId"],"C")
+        wrong_scope=dict(shot="shot.2",frame=4,kind="picture",text="只修第一段",
+                         origin=dict(candidateId="A",segmentId=a["segmentId"],sourceFrame=6,revision=1))
+        self.write("other.json",data | {"issues":[wrong_scope]})
+        unintended=review("--notes","other.json","--against","Cut2")["revision"]
+        self.assertEqual(unintended["unexpectedSegments"],[dict(shot="shot.2",segmentId=b["segmentId"],timelineWindow=[6,12])])
+        self.assertEqual(unintended["unexpected"],["shot.2/"+b["segmentId"]])
+        data["issues"][0]["origin"]["sourceFrame"]+=1
+        self.write("invalid.json",data)
+        self.cli("Cut1","--notes","invalid.json",code=1,script=CLI.with_name("screening.py"))
+        self.cli("Cut2","--notes","notes.json",code=1,script=CLI.with_name("screening.py"))
+        build("Cut1","C",code=1)
+        build("Extra","C","--media","A=B.mov",code=1)
+        build("Cut3","C","--mute")
+        self.assertEqual(json.loads(self.cli("Cut3",script=CLI.with_name("screening.py")))["audioMode"],"mute")
+        build("Cut4","C","--mix","click.wav")
+        for field, bad in (("valid",False),("productionReady",True),("mediaVerified",True),("sourceAuthorityVerified",True)):
+            self.write("handoff.json",original | {field:bad})
+            build("Invalid","B",code=1)
+        original["shots"][0]["segments"][0]["mode"]="retime"
+        self.write("handoff.json",original)
+        build("Retime","B",code=1)
+        self.assertFalse((self.root/"Retime").exists())
+        (self.root/"Cut1/frames/000006.png").write_bytes(b"bad frame")
+        self.cli("Cut1",code=1,script=CLI.with_name("screening.py"))
+
     def test_screening_candidates(self):
         from PIL.PngImagePlugin import PngInfo
         paths = []
@@ -451,6 +582,93 @@ class Pipeline(unittest.TestCase):
         )
         self.cli("timeline", "cut.json", "blocked.json", "--review", "g7.json", code=2)
         self.assertIn("unresolved", str(read(self.root / "blocked.json")["issues"]))
+
+    @unittest.skipUnless(shutil.which("node"), "Node is needed for the cross-language check")
+    def test_same_workbook_cut_mapping(self):
+        video = SKILL.parents[1] / "scripts/check-video-plan.mjs"
+        tags = ["目标", "约束", "起态", "动作", "运镜", "终态", "时长", "剪辑余量"]
+        n = {
+            "id": "V1", "shotId": "A", "type": "video_t2v",
+            "startFrame": 0, "endFrame": 120,
+            "prompt": "<节点>V1</节点>" + "".join(f"<{tag}>测试</{tag}>" for tag in tags),
+            "timing": {"editFrames": 120, "headFrames": 12, "tailFrames": 8},
+        }
+        plan = {"format": "cineweave-video-workbook/v1", "workId": "test",
+                "frameRate": {"numerator": 24, "denominator": 1}, "nodes": [n]}
+
+        def check(name, valid, error=None):
+            self.write("cut.json", plan)
+            run = subprocess.run(["node", video, "cut.json"], cwd=self.root,
+                                 capture_output=True, encoding="utf8")
+            self.assertEqual(run.returncode, 0 if valid else 1, run.stdout + run.stderr)
+            js = json.loads(run.stdout)
+            self.cli("timeline", "cut.json", name, code=0 if valid else 2)
+            report = read(self.root / name)
+            self.assertEqual(bool(report["issues"]), not valid)
+            if valid:
+                self.assertEqual(js["nodes"][0]["cut"]["sourceWindow"], report["shots"][0]["source_window"])
+                self.assertFalse(report["mediaVerified"])
+            else:
+                self.assertIn(error, str(report["issues"]))
+                self.assertIn(error, {e["code"] for e in js["errors"]})
+            return report
+
+        check("direct.json", True)
+        n["endFrame"] = 24
+        check("conflict.json", False, "EDIT_DURATION_MISMATCH")
+        n["editMapping"] = {"mode": "trim", "sourceRange": {"startFrame": 12, "durationFrames": 24}}
+        check("trim.json", True)
+        n["editMapping"]["sourceRange"]["startFrame"] = 11
+        check("bad.json", False, "EDIT_MAPPING")
+        n["editMapping"] = {"mode": "retime", "sourceRange": {"startFrame": 12, "durationFrames": 120}}
+        self.assertIn("RETIME_REVIEW", str(check("retime.json", True)["pending"]))
+        n["editMapping"] = {"mode": "trim", "sourceRange": {"startFrame": 12, "durationFrames": 24}}
+        n["cues"] = [{"id": "C1", "track": "sound", "startFrame": 24, "endFrame": 40}]
+        check("trim-cue.json", False, "CUE_OUTSIDE_CUT")
+        n["cues"][0]["allowHandle"] = True
+        self.assertIn("HANDLE_REVIEW", str(check("bridge.json",True)["pending"]))
+        n["cues"] = None
+        check("bad-cues.json",False,"CUES")
+
+    def test_timeline_multi_node(self):
+        one = dict(id="node1", shotId="s2", type="video_t2v", startFrame=0,endFrame=72,
+                   timing=dict(headFrames=12,editFrames=72,tailFrames=0))
+        two = dict(id="node2", shotId="s2", type="video_t2v", startFrame=72,endFrame=120,
+                   timing=dict(headFrames=24,editFrames=48,tailFrames=0))
+        book = dict(format="cineweave-video-workbook/v1",frameRate=dict(numerator=24,denominator=1),
+                    nodes=[dict(shotId="s2",type="image_t2i"),one,two])
+        delivery = dict(frameRate=dict(numerator=48,denominator=2),totalFrames=120,shots=[dict(id="s2",startFrame=0,endFrame=120)])
+        self.write("cut.json",book)
+        self.write("delivery.json",delivery)
+        self.cli("timeline","cut.json","multi.json","--delivery","delivery.json")
+        report=read(self.root/"multi.json")
+        self.assertIsNone(report["work"])
+        self.assertEqual(len(report["shots"]),1)
+        row=report["shots"][0]
+        self.assertEqual((row["blender_in"],row["blender_out"]),(1,120))
+        self.assertIsNone(row["source_window"])
+        self.assertEqual([s["source_window"] for s in row["segments"]],[[12,84],[24,72]])
+        two["startFrame"]+=1
+        self.write("cut.json",book)
+        self.cli("timeline","cut.json","gap.json","--delivery","delivery.json",code=2)
+        self.assertIn("invalid cut or gap",str(read(self.root/"gap.json")["issues"]))
+        two["id"]=one["id"]
+        self.write("cut.json",book)
+        self.cli("timeline","cut.json","dup.json",code=1)
+
+    def test_timeline_exemptions(self):
+        self.write("cut.json", {"format": "cineweave-video-workbook/v1", "workId": "test",
+            "frameRate": {"numerator": 24, "denominator": 1},
+            "nodes": [{"shotId": "A", "startFrame": 0, "endFrame": 24}]})
+        review = {"shotIds": ["A"], "reviews": [{"shotId": "A", "status": "not_applicable", "observation": "无人物"}]}
+        self.write("g7.json", review)
+        self.cli("timeline", "cut.json", "none.json", "--review", "g7.json", code=2)
+        review["reviews"].append({"shotId": "A", "status": "pass"})
+        self.write("g7.json", review)
+        self.cli("timeline", "cut.json", "pass.json", "--review", "g7.json")
+        review["reviews"][0]["observation"] = ""
+        self.write("g7.json", review)
+        self.cli("timeline", "cut.json", "blank.json", "--review", "g7.json", code=2)
 
     def test_tripo_offline(self):
         for name in ("right", "front", "left", "back"):

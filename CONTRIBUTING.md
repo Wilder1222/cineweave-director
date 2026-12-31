@@ -1,10 +1,17 @@
 # CineWeave 导演贡献指南
 
-保持核心不变量：一个非执行型 CineWeave 插件是统一入口工作流；导演接收所有请求，按需显式执行内部 Skill 并统一交付。只有导演允许隐式选用，内部三个 Skill 的 `allow_implicit_invocation` 为 false，由入口准确交接；可独立打包不等于推荐独立用户入口。领域／产物实现归属与最终工作流负责人分别维护，启用集合由 `skill-catalog.json` 登记。规范契约、共享知识和检查器只有一个维护源。
+导演接收所有请求，按需显式选用内部 Skill 并统一交付。只有导演允许隐式选用，内部三个 Skill 的 `allow_implicit_invocation` 为 false。领域／产物归属与最终工作流负责人分别维护，启用集合由 `skill-catalog.json` 登记。规范契约、共享知识和检查器各有一个维护源。平台规划和只读检查不执行生成。按授权使用的本地渲染、候选试剪、审片工具仅随导演分发，分别核对实际回执、媒体和人工决定。
 
 专业入口的作者源在 `skill-sources/`；`skills/` 中的专业副本由 `npm run skills:sync` 派生，禁止手工维护。改作者源或公共资料后先同步再校验；`skills:sync:check` 只读核对。构建也从作者源读取，不传播派生副本漂移。未知文件／目录拒绝，不用清空目录来解决不一致。
 
 ## 修改行为之前
+
+涉及来源绑定时，用已登记的完整来源 Schema 与证据检查正文，保留缺件的 `unverified`。剪辑语义由 `editorial-timeline.mjs` 共用，`check-handoff.mjs` 从已有文件按需计算结果。不要让交接报告反向覆盖项目表、剧本或剪辑计划。下列命令可核对茶楼双镜分镜与 120 帧剪辑示例，镜头规格正文、媒体和实际套底仍待核实。
+
+```powershell
+$contracts = "skills/cineweave-director/resources/contracts"
+node scripts/validate-output.mjs "$contracts/schemas/editorial-timeline-plan.schema.json" "$contracts/examples/editorial-timeline-plan.json" --artifacts tests/fixtures/teahouse-editorial-registry.json
+```
 
 先确定用户目标及最小所属路由，保持单向依赖与领域权威。不要为了方便把事实挪进下游提示词。`SKILL.md` 聚焦路由、边界和必要顺序，长期细节放在匹配的 core／routes／optional 文档并登记生命周期。
 
@@ -69,6 +76,10 @@ npm run test:bundle
 清单逐文件声明的冻结档案保留历史正文与链接，不参与活跃开发 Markdown 的链接检查；资料树仍须满足完整的精确文件集合校验。此规则只排除清单中的准确文件路径，未声明的 Markdown 不因此豁免；入口、分发知识及其他开发报告继续检查文件与章节链接。
 
 ### 创作行为评测
+
+`node scripts/evaluate-behavior.mjs --plan` 合并原冻结题与[创作交接题](tests/evaluations/creative-handoff-cases.json)。每次只向受试宿主提供当前轮原始请求。用 `--score reviews.json captures.json` 回放，每题至少三次独立会话，同一宿主、模型及构建。评审逐条引用对应轮原话，采集文件独立提供输入、输出与真实读取证据。
+
+四道 `audience` 题先让未看要求的另一位读者只看分镜，记录第一次复述的变化、意图与先后次序。`run.viewer` 提供匿名 `id`、`blind:true`、`readback` 原话，随后评审者按题核对。`revisionScope` 题逐镜比对修改前后正文，`run.revision` 填 `turn` 和实际 `changedShotIds`，只提到邻镜复查不算改写。缺独立记录时保持 `pending`。`revisionChecks` 只汇总有证据的轮次，没有测量时误改镜数为 `null`。本地夹具不能充当宿主或观众的结果。
 
 案例输入、期待和反例维护在 [cinematic-cases.json](tests/evaluations/cinematic-cases.json)，不随 Skill 分发；`status` 是评测状态，`mustNot` 不是平台负向词。新任务只提供 Skill、原始请求和必要素材，不暴露答案或旧输出。素材不可用的项目保留未运行；明确反馈后的修订与首次独立任务分别记录。
 

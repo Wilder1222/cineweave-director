@@ -147,6 +147,99 @@ export function planTiming(timing, frameRate, durationPolicy = null) {
   } catch (error) { return { valid: false, errors: [issue("ARITHMETIC_RANGE", error.message)], warnings }; }
 }
 
+// 同帧开口保留原表顺序。ID 和说话人只用于核对，不作为口播正文。
+function spokenTurns(cues) {
+  return cues.filter(c => plain(c) && c.track === "dialogue")
+    .sort((a,b) => (integer(a.startFrame) ? a.startFrame : Infinity) - (integer(b.startFrame) ? b.startFrame : Infinity));
+}
+
+export function projectDialogue(cues) {
+  const seen = new Set();
+  const dialogueProjection = spokenTurns(cues).map(c => {
+    if (!text(c.id) || seen.has(c.id) || !text(c.speaker) || !integer(c.startFrame) ||
+        !text(c.authoritativeText) || c.text !== c.authoritativeText) {
+      throw new TypeError("每句须有唯一 ID、说话人、起帧和与权威原文一致的台词。");
+    }
+    seen.add(c.id);
+    return { cueId: c.id, speaker: c.speaker, text: c.authoritativeText };
+  });
+  const body = dialogueProjection.map(row => row.speaker + "：" + row.text).join("\n");
+  return { dialogueProjection, body, tag: body ? "<台词>" + escapeTagText(body) + "</台词>" : "" };
+}
+
+function checkDialogue(node, speech, body, errors, pending) {
+  const fail = (code, message) => errors.push(issue(code, message, node.id));
+  if (own(node, "dialogueProjection")) {
+    let projected;
+    try { projected = projectDialogue(speech); }
+    catch (error) { fail("DIALOGUE_PROJECTION", error.message); return; }
+    const rows = node.dialogueProjection, expected = projected.dialogueProjection;
+    if (!Array.isArray(rows) || rows.length !== expected.length || expected.some(({cueId,speaker,text}, i) =>
+      !record(rows[i]) || Object.keys(rows[i]).length !== 3 || rows[i].cueId !== cueId ||
+      rows[i].speaker !== speaker || rows[i].text !== text)) {
+      fail("DIALOGUE_PROJECTION", "按起帧核对每句 cueId、说话人和准确台词，不能漏句、错序或重复使用同一条。");
+    }
+    if ((body ?? "") !== projected.body) fail("DIALOGUE_TAG", "台词标签与逐句投射不一致。");
+    return;
+  }
+  if (!speech.length) {
+    if (body !== undefined) pending.push(issue("DIALOGUE_AUTHORITY", "标签有台词，尚无对应的逐句声明。", node.id));
+    return;
+  }
+  if (body === undefined) { fail("DIALOGUE_TAG", "缺少台词标签。"); return; }
+  // 兼容旧稿的裸句及「说话人：原文」。只接受完整的行，不从长句中截取匹配。
+  const rows = speech.length === 1 ? [body] : body.split(/\r?\n/u);
+  if (rows.length !== speech.length) {
+    fail("DIALOGUE_TAG", "台词条数与对白声明不一致；含换行的多句请使用 dialogueProjection。"); return;
+  }
+  const speakers = new Set(speech.map(c => c.speaker));
+  speech.forEach((cue, i) => {
+    const row = rows[i];
+    if (row === cue.text) {
+      if (speakers.size > 1) pending.push(issue("DIALOGUE_SPEAKER_UNVERIFIED", `${cue.id} 缺少说话人标签。`, node.id));
+      return;
+    }
+    const labeled = /^([^：:\r\n]+)[：:][ \t]?([\s\S]*)$/u.exec(row);
+    if (!labeled || labeled[2] !== cue.text || (speakers.has(labeled[1]) && labeled[1] !== cue.speaker)) {
+      fail("DIALOGUE_TAG", `第 ${i+1} 句与 ${cue.id} 的说话人或准确台词不一致。`);
+    } else if (labeled[1] !== cue.speaker) {
+      pending.push(issue("DIALOGUE_SPEAKER_UNVERIFIED", `${cue.id} 的旧稿称呼和说话人标识尚未核对。`, node.id));
+    }
+  });
+}
+
+/** 仅当节点同时声明成片位置时核对两种时间坐标。单独的生成计划不要求排片。 */
+function checkCut(node, timing, errors, pending) {
+  if (!own(node,"editMapping") && (!own(node,"shotId") || (!own(node,"startFrame") && !own(node,"endFrame")))) return null;
+  const fail = (code, message) => errors.push(issue(code, message, node.id));
+  const {shotId,startFrame,endFrame,editMapping} = node;
+  if (!text(shotId) || !integer(startFrame) || !integer(endFrame,true) || endFrame <= startFrame) {
+    fail("CUT_RANGE", "成片位置须有镜号和完整的正时长整数帧区间。"); return null;
+  }
+  if (!timing?.valid || !timing.editWindow) {
+    if (own(node,"editMapping")) fail("EDIT_MAPPING", "裁切或变速须先提供有效 timing。");
+    return null;
+  }
+  const [a, b] = timing.editWindow;
+  let start = a, end = b;
+  if (own(node,"editMapping")) {
+    const range = editMapping?.sourceRange;
+    if (!record(editMapping) || Object.keys(editMapping).length !== 2 || !["trim","retime"].includes(editMapping.mode) ||
+        !record(range) || Object.keys(range).length !== 2 || !integer(range.startFrame) || !integer(range.durationFrames,true) ||
+        range.startFrame < a || range.durationFrames > b - range.startFrame) {
+      fail("EDIT_MAPPING", `${shotId} 的 sourceRange 必须位于可用剪辑窗口内，mode 仅支持 trim 或 retime。`);
+      return null;
+    }
+    start = range.startFrame; end = start + range.durationFrames;
+  }
+  if (editMapping?.mode === "retime") {
+    pending.push(issue("RETIME_REVIEW", `${shotId} 声画与变速后的同步须另行复查。`, node.id));
+  } else if (end - start !== endFrame - startFrame) {
+    fail("EDIT_DURATION_MISMATCH", `${shotId} 源采用 ${end-start} 帧，成片 ${endFrame-startFrame} 帧。请核对明确裁切或变速。`);
+  }
+  return {shotId, startFrame, endFrame, sourceWindow:[start,end], mode:editMapping?.mode ?? "direct"};
+}
+
 export function validateVideoWorkbook(book, options = {}) {
   const errors = [], warnings = [], pending = [], nodeResults = [];
   const add = (list, code, message, id = null) => list.push(issue(code, message, id));
@@ -271,7 +364,8 @@ export function validateVideoWorkbook(book, options = {}) {
         else add(warnings, "ENDPOINT_HOLD_UNVERIFIED", "Pre-cut hold is requested, not guaranteed; inspect returned frames before trimming", id);
       }
     }
-    const cues = node.cues ?? [];
+    const cut = checkCut(node, timing, errors, pending);
+    const cues = own(node,"cues") ? node.cues : [];
     if (!Array.isArray(cues)) add(errors, "CUES", "cues must be an array", id);
     else {
       const cueIds = new Set();
@@ -283,24 +377,29 @@ export function validateVideoWorkbook(book, options = {}) {
         if (timing?.valid && timing.editWindow) {
           const [a, b] = timing.editWindow;
           if ((cue.startFrame < a || cue.endFrame > b) && cue.allowHandle !== true) add(errors, "CUE_OUTSIDE_EDIT", `${cue.id} would be cut; move the cue or explicitly document a sound bridge/handle use`, id);
+          const [start,end] = cut?.sourceWindow ?? [a,b];
+          if (cue.startFrame < start || cue.endFrame > end) {
+            if (cue.allowHandle === true) add(pending, "HANDLE_REVIEW", `${cue.id} 使用剪辑区间外的内容，请确认声桥或另行采用的实际位置。`,id);
+            else if (cut) add(errors, "CUE_OUTSIDE_CUT", `${cut.shotId} 的裁切将丢失 ${cue.id}，请核对采用区间。`, id);
+          }
           if (timing.plannedFrameCapacity !== null && cue.endFrame > timing.plannedFrameCapacity) add(errors, "CUE_OUTSIDE_GENERATION", cue.id, id);
         }
         if (cue.track === "dialogue") {
           if (!text(cue.speaker) || !text(cue.text) || !["on_screen", "off_screen", "voiceover"].includes(cue.delivery)) add(errors, "DIALOGUE_FIELDS", "Dialogue needs speaker, exact text and delivery type", id);
           if (typeof cue.authoritativeText !== "string") add(pending, "DIALOGUE_AUTHORITY", `Supply authoritativeText for ${cue.id}`, id);
           else if (cue.text !== cue.authoritativeText) add(errors, "DIALOGUE_CHANGED", `Exact copy changed in ${cue.id}`, id);
-          if (typeof cue.text === "string" && !(parsed.values["台词"] ?? "").includes(cue.text)) add(errors, "DIALOGUE_TAG", `Place the exact copy in <台词> for ${cue.id}`, id);
           if (cue.delivery === "on_screen" && typeof cue.lipSyncRequired !== "boolean") add(errors, "LIP_SYNC_SCOPE", "Declare whether visible speech requires lip sync", id);
           add(warnings, "SPEECH_TIMING_UNVERIFIED", `The frame window for ${cue.id} does not measure actual speech duration`, id);
         }
       }
-      const speech = cues.filter((c) => plain(c) && c.track === "dialogue" && text(c.speaker));
+      const speech = spokenTurns(cues.filter(c=>plain(c) && text(c.id) && integer(c.startFrame) && integer(c.endFrame,true)));
+      checkDialogue(node, speech, parsed.values["台词"], errors, pending);
       for (let i = 0; i < speech.length; i++) for (let j = i + 1; j < speech.length; j++) {
         const a = speech[i], b = speech[j];
         if (a.speaker === b.speaker && a.startFrame < b.endFrame && b.startFrame < a.endFrame && !(a.overlapAuthorized === true && b.overlapAuthorized === true)) add(errors, "SPEAKER_OVERLAP", `Overlapping speech for ${a.speaker}`, id);
       }
     }
-    nodeResults.push({ id, type: node.type, timing, plainTextPreview: parsed.errors.length ? null : plainTextPreview(node.prompt) });
+    nodeResults.push({ id, type: node.type, timing, ...(cut ? {cut} : {}), plainTextPreview: parsed.errors.length ? null : plainTextPreview(node.prompt) });
   }
   const visited = new Set(), visiting = new Set();
   function visit(id) {
@@ -378,10 +477,18 @@ export function withChineseVideoSummary(result) {
     "CUE_SHAPE": "时间提示 ID、轨道或左闭右开区间不合法。",
     "CUE_OUTSIDE_EDIT": "提示超出有效剪辑区间，会被裁掉；应修正或明确声音桥／余量用途。",
     "CUE_OUTSIDE_GENERATION": "提示超出规划生成容量。",
+    "CUT_RANGE": "须明确镜头 ID、成片入点和不含尾帧的出点。",
+    "EDIT_MAPPING": "须明确裁切或变速，所用源段须位于有效窗口内。",
+    "EDIT_DURATION_MISMATCH": "源采用时长与成片时长不同，需核对裁切或变速。",
+    "CUE_OUTSIDE_CUT": "该时间提示会在实际采用段中被裁掉。",
+    "HANDLE_REVIEW": "已指明使用余量，仍需核对它在成片中的实际位置。",
+    "RETIME_REVIEW": "请听看变速后的动作、口型和声画同步。",
     "DIALOGUE_FIELDS": "台词需说话人、准确原文及画内／画外／旁白类别。",
     "DIALOGUE_AUTHORITY": "尚未提供台词权威原文。",
     "DIALOGUE_CHANGED": "台词与权威原文不一致，不能无授权改写。",
     "DIALOGUE_TAG": "<台词> 标签中必须保留准确口播文字。",
+    "DIALOGUE_PROJECTION": "逐句核对说话人、台词 ID、顺序和原文。",
+    "DIALOGUE_SPEAKER_UNVERIFIED": "旧稿的称呼与说话人身份尚未对齐。",
     "LIP_SYNC_SCOPE": "画内说话必须明确是否要求口型同步。",
     "SPEECH_TIMING_UNVERIFIED": "帧窗口是计划，不是对实际语音时长的测量。",
     "SPEAKER_OVERLAP": "同一说话人的台词区间重叠且未明确授权。",

@@ -110,7 +110,7 @@ node <skill-root>/scripts/check-shot-review.mjs <worksheet.json>
 
 可选 `prompt` 仅属于提示词来源，统计实际输入文本。仅在用户／项目有限额时设置 `maxNonWhitespaceCodePoints`，不存在统一的 5000 字上限。计数排除 Unicode `White_Space` 后按码点计算；标点和表情计数，组合字符分别计算，不剥除代码围栏。超额只报告，不截断或改写。检查器不解析提示词字段，也不核对引用原文与观察是否吻合。
 
-结果区分 `valid`（输入一致性）、`coverageComplete`（所选视角 × 镜头覆盖）和 `reviewComplete`（输入有效、覆盖完整、至少一项适用检查通过、没有修订／未知行）。全部豁免不能称为完成。CLI 退出码：0 完成，1 无效，2 有效但未解决。没有 Node 时手工完成同样的评审并注明未检查算术，不阻断有用草稿。
+结果区分 `valid`（输入一致性）、`coverageComplete`（所选视角 × 镜头覆盖）和 `reviewComplete`（输入有效、覆盖完整、**每镜**至少一项适用检查通过、没有修订／未知行）。逐镜检查 `exemptShotIds`。即使其余镜都通过，某镜全部豁免也只能报告已填表、该镜未解决。缺资料写 `unknown`，勿为通过检查器改写成通过。CLI 退出 0 表示所选范围完成，1 表示无效，2 表示有效但未解决。没有 Node 时手工完成同样的评审并注明未检查算术，不阻断有用草稿。
 
 结果始终为 `scope: plan_only`。完整表格不等于艺术批准、权利放行、来源可访问或媒体生成成功。实际候选需基于可访问观察形成 `CreativeReview` 或 `ControlBenchmarkReview`，不能把计划通过变成媒体通过。
 

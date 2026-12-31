@@ -30,6 +30,54 @@ async function loadContractFixture(stem) {
   };
 }
 
+test("剪辑计划按半开帧核对轨道、切点、镜头版次和占位，不采信自报的 validation", async () => {
+  const {schemaPath,payload} = await loadContractFixture("editorial-timeline-plan");
+  assert.equal((await validatePayload(schemaPath,payload)).valid,true);
+  for (const [expected,mutate] of [
+    ["TRACK_RANGE", plan => plan.timelineRange.durationFrames++],
+    ["SEGMENT_ORDER", (plan,a,b) => b.timelineRange.startFrame--],
+    ["SEGMENT_ID", (plan,a,b) => b.segmentId=a.segmentId],
+    ["SHOT_REFERENCE", (plan,a,b) => { b.shotId=a.shotId; }],
+    ["TRANSITION_ANCHOR", plan => plan.transitions[0].atFrame++],
+    ["TRANSITION_ANCHOR", plan => plan.transitions[0].trackId="other"],
+    ["MARKER_RANGE", plan => plan.markers[0].frame=120],
+    ["PLACEHOLDER_CONFORM", plan => plan.conformStatus="conformed"],
+  ]) {
+    const copy=structuredClone(payload);
+    mutate(copy,...copy.tracks[0].segments);
+    const snapshot=structuredClone(copy), result=await validatePayload(schemaPath,copy);
+    assert.equal(result.valid,false,expected);
+    assert.match(result.errors.join("\n"),new RegExp(expected));
+    assert.deepEqual(copy,snapshot);
+  }
+});
+
+test("茶楼的单镜节奏与双镜试剪分别关联准确分镜，缺件留待核实，错镜和伪造正文拒绝",async()=>{
+  const rhythm=await loadContractFixture("sequence-rhythm-spec"), {payload:board}=await loadContractFixture("storyboard");
+  const single=await validatePayload(rhythm.schemaPath,rhythm.payload,{artifacts:[{ref:rhythm.payload.storyboardRef,document:board}]});
+  assert.ok(single.valid,single.errors.join("\n"));assert.deepEqual(single.unverified,[]);
+  const {schemaPath,payload}=await loadContractFixture("editorial-timeline-plan");
+  const registry=JSON.parse(await readFile(new URL("fixtures/teahouse-editorial-registry.json",import.meta.url),"utf8"));
+  const missing=await validatePayload(schemaPath,payload);
+  assert.ok(missing.valid);assert.match(missing.unverified.join("\n"),/storyboardRef/);
+  const exact=await validatePayload(schemaPath,payload,{artifacts:registry});
+  assert.ok(exact.valid,exact.errors.join("\n"));assert.doesNotMatch(exact.unverified.join("\n"),/storyboardRef/);
+  assert.match(exact.unverified.join("\n"),/shotSpecRef/);
+  for (const change of [
+    (p,b)=>{b.shots[0].shotSpecRef.version++;},
+    (p,b)=>{b.shots[1].shotId="shot.alternate";},
+    (p,b)=>{b.shots.reverse();},
+    (p,b)=>{delete b.coverageLedger;},
+    (p,b)=>{b.worldId="another-world";},
+  ]) {
+    const p=structuredClone(payload), artifacts=structuredClone(registry);
+    change(p,artifacts[0].document);
+    artifacts[0].ref.contentHash=p.storyboardRef.contentHash=sha256Canonical(artifacts[0].document);
+    const invalid=await validatePayload(schemaPath,p,{artifacts});
+    assert.equal(invalid.valid,false,String(change));assert.match(invalid.errors.join("\n"),/storyboardRef|shotSpecRef/);
+  }
+});
+
 test("ScriptScene rejects ambiguous identities, invalid dialogue attribution, and unordered presentation", async () => {
   const { schemaPath, payload } = await loadContractFixture("script-scene");
   const mutations = [
@@ -487,6 +535,38 @@ test("schema-valid target, review and repair survive file/CLI roundtrip and immu
     ] });
     assert.match(mismatched.errors.join("\n"), /version mismatch/);
   });
+});
+
+test("返修来源重算摘要后仍须满足原评审的结构、证据语义和目标身份", async () => {
+  const {schemaPath, payload:plan} = await loadContractFixture("repair-plan");
+  const {payload:review} = await loadContractFixture("creative-review");
+  const {payload:target} = await loadContractFixture("interaction-constraint-set");
+  plan.change.targetPath = "/constraints/contacts/0/targetRef";
+  plan.targetRef.id = target.interactionSetId;
+  function validate(source, body = target) {
+    plan.targetRef.contentHash = sha256Canonical(body);
+    source.targetRefs = [structuredClone(plan.targetRef)];
+    plan.sourceReviewRef.contentHash = sha256Canonical(source);
+    return validatePayload(schemaPath, plan, {artifacts:[
+      {ref:plan.sourceReviewRef,document:source}, {ref:plan.targetRef,document:body},
+    ]});
+  }
+  assert.equal((await validate(review)).valid,true);
+  for (const mutate of [
+    r=>{r.evidence=[];}, r=>{r.findings[1].evidenceIds=["evidence.nonexistent"];},
+    r=>{delete r.skillReceipt;}, r=>{r.decision.mayAdvance=true;}, r=>{r.findings.push(r.findings[1]);},
+  ]) {
+    const source = structuredClone(review); mutate(source);
+    const result = await validate(source);
+    assert.equal(result.valid,false);
+    assert.match(result.errors.join("\n"),/sourceReviewRef/);
+  }
+  const mismatch = await validate(review, {...target,interactionSetId:"interaction.another"});
+  assert.equal(mismatch.valid,false);
+  assert.match(mismatch.errors.join("\n"),/targetRef.*interactionSetId/);
+  const partial = await validatePayload(schemaPath,plan);
+  assert.equal(partial.valid,true);
+  assert.ok(partial.unverified.some(x=>x.startsWith("sourceReviewRef:")));
 });
 
 test("contract equality is independent of object key order", async () => {

@@ -1,0 +1,219 @@
+[
+  {
+    "ref": {
+      "kind": "cineweave_codex_storyboard_sequence",
+      "id": "storyboard.rain-teahouse-escape-v1",
+      "version": 1,
+      "contentHash": "sha256:d390e26f5e4ca456b6a69bee44d01adbc76d0bdcb11f66da9dc204b77de5e9ed"
+    },
+    "document": {
+      "kind": "cineweave_codex_storyboard_sequence",
+      "contractVersion": "2.5.0",
+      "storyboardId": "storyboard.rain-teahouse-escape-v1",
+      "version": 1,
+      "worldId": "world-rain-teahouse",
+      "skillReceipt": {
+        "repository": "https://github.com/Wilder1222/cineweave-director",
+        "ref": "v3.1.0",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "contentHash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "installedBy": "codex-environment",
+        "usedAt": "2026-09-01T09:35:00.000Z"
+      },
+      "sequenceTitle": "雨夜茶楼撤离，两镜试剪",
+      "scenePurpose": "先看见横桌挡住正门追兵，再随楼梯脚步声看清退路已被封住。",
+      "actionSequenceRef": {
+        "kind": "cineweave_codex_action_sequence_spec",
+        "id": "action-sequence.rain-teahouse-escape-v1",
+        "version": 1,
+        "contentHash": "sha256:1fd8ac8540bc4b7d3bee4ef148488b06ce9b8722b21b70b52098492ad83d95ff"
+      },
+      "actionBeatIds": [
+        "action-beat.first-entry",
+        "action-beat.stair-sealed"
+      ],
+      "shots": [
+        {
+          "shotId": "shot.rain-teahouse-table-turn-v1",
+          "shotSpecRef": {
+            "kind": "cineweave_codex_shot_spec",
+            "id": "shot.rain-teahouse-table-turn-v1",
+            "version": 1,
+            "contentHash": "sha256:8bea208fad08a8b509eec05e3cd387cc4d872e3127beeaf17302bd07b5144546"
+          },
+          "actionBeatIds": [
+            "action-beat.first-entry"
+          ],
+          "order": 1,
+          "durationSeconds": 3,
+          "purpose": "先读清横桌挡住正门追兵，画外脚步迫使顾行舟转头。",
+          "shotScale": "三人以上中远景覆盖",
+          "cameraAngle": "从正门—临河窗主轴南侧斜看长桌",
+          "lens": {
+            "focalLengthMm": 35,
+            "character": "保留湿木地面、桌体位移、人物间距和两路威胁的真实纵深。"
+          },
+          "cameraHeight": "成人胸口略下",
+          "movement": {
+            "type": "truck",
+            "direction": "向窗侧小幅横移，让桌沿和追兵双脚同时可见。",
+            "speedCurve": "随推桌起步，桌脚落定时停。",
+            "startState": "长桌仍沿茶楼纵向，正门追兵并列推进。",
+            "peakState": "桌端横在两名追兵身前。",
+            "endState": "顾行舟按住桌沿，听声向右看。"
+          },
+          "composition": "桌沿从中景斜线转为横线，沈蘅在右后方，楼梯脚留在画外。",
+          "actionBeat": "顾行舟转动长桌，桌沿横在门口，两名追兵由并列改成单列。",
+          "performance": "顾行舟一手压住桌沿，听见画外重响，眼睛先移向右侧。沈蘅停住脚。",
+          "lighting": "门口冷光打在桌沿上，室内暖灯照着沈蘅的袖口。",
+          "soundEdit": "桌脚擦地声渐停，切点前引入右侧的一声脚步。",
+          "transition": "cut",
+          "continuity": {
+            "screenDirection": "正门追兵持续由画面左侧向右侧压力推进；临河窗保持在右后方。",
+            "eyeline": "先看左侧持刀手，听声转向画右楼梯。",
+            "axis": "始终位于正门—临河窗主轴南侧，不跨轴。",
+            "preserve": [
+              "顾行舟始终位于沈蘅与追兵之间",
+              "长桌从本镜结束起保持横置",
+              "顾行舟的刀仍在右侧鞘内",
+              "楼梯追兵不得瞬移到临河窗外"
+            ],
+            "interactionState": "刀具与人体不接触；唯一明确接触是顾行舟推动长桌，追兵被桌体改变路径。",
+            "propState": "长桌横置，部分茶具倾倒；顾行舟右侧佩刀仍在鞘内。"
+          },
+          "coverageLedgerIds": [
+            "coverage.exchange"
+          ],
+          "framePrompt": "雨夜茶楼，横桌挡住从画左逼近的两人，顾行舟按住桌沿，沈蘅在右后方，窗边冷光沿湿木反射，楼梯在画外。"
+        },
+        {
+          "shotId": "shot.rain-teahouse-exit-pressure-v1",
+          "shotSpecRef": {
+            "kind": "cineweave_codex_shot_spec",
+            "id": "shot.rain-teahouse-exit-pressure-v1",
+            "version": 1,
+            "contentHash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "actionBeatIds": [
+            "action-beat.stair-sealed"
+          ],
+          "order": 2,
+          "durationSeconds": 2,
+          "purpose": "让观众从楼梯脚的落脚点看懂退路被封。",
+          "shotScale": "双人中景带前景桌沿",
+          "cameraAngle": "仍在主轴南侧，沿顾行舟眼线偏向楼梯。",
+          "lens": {
+            "focalLengthMm": 35,
+            "character": "保留湿木地面、桌体位移、人物间距和两路威胁的真实纵深。"
+          },
+          "cameraHeight": "成人胸口略下",
+          "movement": {
+            "type": "static",
+            "direction": "机位固定，人物进入右侧楼梯口。",
+            "speedCurve": "全程固定。",
+            "startState": "桌沿已经横置，顾行舟看向画右。",
+            "peakState": "追兵落脚封住楼梯。",
+            "endState": "沈蘅收脚，两人看向临河窗。"
+          },
+          "composition": "画左保留顾行舟侧肩与桌沿，右侧楼梯口的人影截住沈蘅原来的退路。",
+          "actionBeat": "楼梯追兵第二步落下，堵住下楼口。沈蘅收回刚要迈出的脚。",
+          "performance": "顾行舟的手仍压桌沿，视线从右侧落脚点转向临河窗，沈蘅跟着看过去。",
+          "lighting": "延续门口冷光和室内暖灯，楼梯脚落在原有暗部边缘。",
+          "soundEdit": "承接前镜画外第一步，第二步与楼梯木响同步，雨声连续。",
+          "transition": "cut",
+          "continuity": {
+            "screenDirection": "正门追兵持续由画面左侧向右侧压力推进；临河窗保持在右后方。",
+            "eyeline": "顾行舟从画右楼梯脚移向临河窗。",
+            "axis": "始终位于正门—临河窗主轴南侧，不跨轴。",
+            "preserve": [
+              "顾行舟始终位于沈蘅与追兵之间",
+              "长桌从本镜结束起保持横置",
+              "顾行舟的刀仍在右侧鞘内",
+              "楼梯追兵不得瞬移到临河窗外"
+            ],
+            "interactionState": "顾行舟仍按着桌沿，沈蘅收回右脚，追兵尚未触及二人。",
+            "propState": "长桌横置，部分茶具倾倒；顾行舟右侧佩刀仍在鞘内。"
+          },
+          "coverageLedgerIds": [
+            "coverage.exchange"
+          ],
+          "framePrompt": "雨夜茶楼，前景横桌和持桌的手不动，左侧顾行舟侧肩，右侧楼梯追兵堵住通路，室内暖灯和窗边冷光连续。"
+        }
+      ],
+      "coverageLedger": [
+        {
+          "coverageId": "coverage.exchange",
+          "beatIds": [
+            "action-beat.first-entry",
+            "action-beat.stair-sealed"
+          ],
+          "shotIds": [
+            "shot.rain-teahouse-table-turn-v1",
+            "shot.rain-teahouse-exit-pressure-v1"
+          ],
+          "coverageTypes": [
+            "action",
+            "consequence"
+          ],
+          "purpose": "清楚呈现长桌如何令追兵由并列变单列，以及楼梯追兵出现后两路夹压的空间结果。",
+          "continuityDependencies": [
+            "正门—临河窗主轴南侧",
+            "长桌由纵向转为横向",
+            "顾行舟仍未拔刀且站在沈蘅前方"
+          ],
+          "editorialDisposition": "visible"
+        }
+      ],
+      "productionBindings": {
+        "boardAssemblyPlanRef": {
+          "kind": "cineweave_codex_board_assembly_plan",
+          "id": "board.rain-teahouse-escape-v1",
+          "version": 1,
+          "contentHash": "sha256:ecf5a2c4eba7ffd0954a6ea6a6d000d695c80fe072e0378c2bd1b7c91550847a"
+        },
+        "panels": [
+          {
+            "shotId": "shot.rain-teahouse-table-turn-v1",
+            "panelId": "panel.rain-teahouse-table-turn",
+            "recipeRunId": "run.rain-teahouse-table-turn",
+            "taskId": "task.story.shot-01",
+            "regionId": "region.storyboard",
+            "tileId": "tile.rain-teahouse-table-turn",
+            "status": "planned"
+          },
+          {
+            "shotId": "shot.rain-teahouse-exit-pressure-v1",
+            "panelId": "panel.rain-teahouse-exit",
+            "recipeRunId": "run.rain-teahouse-exit",
+            "taskId": "task.story.shot-02",
+            "regionId": "region.storyboard",
+            "tileId": "tile.rain-teahouse-exit",
+            "status": "planned"
+          }
+        ]
+      },
+      "planningBoundary": {
+        "providerNeutral": true,
+        "generatesMedia": false,
+        "humanApprovalRequired": true,
+        "notes": "分镜只表达方向、覆盖和精确交接；未调用 Provider，也未宣称任何面板已经生成或验收。"
+      },
+      "validation": {
+        "ordersContiguous": true,
+        "shotSpecsExact": true,
+        "coverageLedgerClosed": true,
+        "actionCoverageComplete": true,
+        "productionBindingsExact": true,
+        "providerNeutral": true
+      },
+      "provenance": {
+        "source": "codex_authored",
+        "createdAt": "2026-09-01T09:35:00.000Z",
+        "updatedAt": "2026-09-01T09:35:00.000Z",
+        "changeLog": [
+          "两镜试剪的合成测试数据，未执行制作。镜头规格、制板及安装回执仅示范字段。"
+        ]
+      }
+    }
+  }
+]

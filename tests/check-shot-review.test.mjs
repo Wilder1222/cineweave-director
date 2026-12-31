@@ -82,6 +82,20 @@ test("not-applicable rows need an explanation and cannot yield an all-exempt pas
   assert.throws(() => checkShotReview(input), /observation/);
 });
 
+test("全表有通过项也不能掩盖整镜豁免，解释过的单项豁免不挡其他视角", () => {
+  const input = worksheet();
+  const rows = input.reviews.filter(row => row.shotId === "shot.response");
+  for (const row of rows) Object.assign(row, {status:"not_applicable",observation:"本例声明豁免"});
+  const skipped = checkShotReview(input);
+  assert.equal(skipped.valid, true);
+  assert.equal(skipped.coverageComplete, true);
+  assert.equal(skipped.reviewComplete, false);
+  assert.deepEqual(skipped.exemptShotIds, ["shot.response"]);
+  rows[0].status = "pass";
+  assert.equal(checkShotReview(input).reviewComplete, true);
+  assert.deepEqual(checkShotReview(input).exemptShotIds, []);
+});
+
 test("blank verdicts, unsupported fields and media claims fail instead of passing a marker check", () => {
   for (const mutate of [
     (w) => { delete w.reviews[0].status; },

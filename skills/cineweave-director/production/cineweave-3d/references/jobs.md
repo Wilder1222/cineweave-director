@@ -2,7 +2,7 @@
 
 下文 PowerShell 变量 `$prod` 指向当前导演 SKILL.md 所在目录内的 production 绝对路径。命令在影片项目根执行。
 
-需 Python 3.11+ 和 Pillow，Blender 5.3；多帧 PNG 合片或检查视频需 FFmpeg、ffprobe。先用合成弯曲件验证，不需要云账号。
+需 Python 3.11+ 和 Pillow。三维作业使用 Blender 5.3，合片或检查视频还需 FFmpeg、ffprobe。仅[试剪普通视频候选](#普通视频候选试剪)无需 Blender 或云账号。
 
 ```powershell
 $env:CW_BLENDER='C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
@@ -14,7 +14,9 @@ python -X utf8 $cw timeline G5/video_workbook.json .cw3d/cut.json --delivery G5/
 python -X utf8 $cw tripo views refs --record .cw3d/views.json --out .cw3d/new-model
 ```
 
-最后两行是按需替换路径的模板。timeline 可省略可选输入，未提供的证据不代表已核验。镜号需唯一，适用于从零帧开始、顺排的 cineweave-video-workbook/v1。G5 的 [startFrame,endFrame) 映射到 Blender [startFrame+1,endFrame] 闭区间。预演清单每镜目录按清单所在目录/镜号解析，忽略旧机器绝对路径。static_title、title、credits 走剪辑。技术对账不证明逐帧内容正确。检查 issues，状态 2 表示审查发现异常。
+最后两行是按需替换路径的模板。timeline 可省略可选输入，未提供的证据不代表已核验。适用于从零帧开始、顺排的 cineweave-video-workbook/v1。一镜多视频节点须相邻，各有唯一节点 ID、timing 和连续成片坐标。多段源帧分别读 `segments`，评审和预演按合并后的整镜核对。G5 的 [startFrame,endFrame) 映射到 Blender [startFrame+1,endFrame] 闭区间。预演清单每镜目录按清单所在目录/镜号解析，忽略旧机器绝对路径。static_title、title、credits 走剪辑。技术对账不证明逐帧内容正确。检查 issues 和 pending，状态 2 表示审查发现异常。
+
+同时写了 `timing` 的 G5 镜头按[源帧与成片帧](../../../references/optional/video-timing-and-handles.md#源帧与成片帧)检查。`source_window` 是源采用半开区间，显式变速进入 `pending`。只声明成片帧的既有工作簿可照用。整镜评审全部豁免时须补实际适用的检查。
 
 ## 作业文件
 
@@ -92,6 +94,26 @@ python -X utf8 $cw board .cw3d/Race/shots --out .cw3d/Race/Cut01.html
 - audio 可省略。每条单声道或双声道 PCM WAV 从指定镜的 Blender 源帧起播，可跨切点，末尾补静音或截到片长。gain 为线性倍率，默认 1，范围 0–4。48 kHz 采样点由有理数帧率换算。多轨直接相加，预留余量防削波。检查音轨、帧数和时长后仍要全速听看起音与触地，未听到声音时标待听审。
 - 默认输出根为 .cw3d。workId 下 shots 保存各镜版本，jobs/jobId 下 plan.json 冻结输入，progress.json 记录阶段、失败原因与产物指纹，review.mp4 为审片样片。只取本轮成功回执对应文件。失败保留旧输出，排查后同命令续跑，首个失败镜之后的任务保持排队。改声音或剪辑用新 jobId，改单镜还要递增该镜 version。复用已核验的镜头帧，重新合成整片。
 - 独立审阅先打开试帧和样片，按镜记录可见偏差、声音时点和返修范围。用 compare 复验变更镜及其邻镜切点，再决定是否采纳。技术通过只标待审。交接前清理本机路径和敏感错误信息，未收到平台回执不得宣称已回写或发布。
+
+## 普通视频候选试剪
+
+已有本地候选并要求实际试剪时使用。先按[跨表交接](../../../references/optional/project-workflow.md#跨表交接)保留真实的项目表、交付范围、采用段与候选绑定。下列示例使用 PowerShell 7 和 Node.js 22+。在本地影片目录执行，`$prod` 与 `$cw` 沿用页首设置。按项目替换文件与候选 ID，输出使用新路径。
+
+```powershell
+$skill = Split-Path $prod
+$report = node "$skill/scripts/check-handoff.mjs" --project project.json --baseline baseline.json --delivery delivery.json --timeline timeline.json --bindings bindings.json --changed-shot s2
+if ($LASTEXITCODE -notin 0,2) { throw ($report -join [Environment]::NewLine) }
+$report | Set-Content -Encoding utf8 handoff.json
+python -X utf8 $cw roughcut handoff.json --job-id Cut01 --out Cut01 --media Wide=wide.mp4 --media A=take-a.mov --media B=take-b.mov --media Look=look.mp4
+python -X utf8 $cw screen Cut01 --html review.html
+```
+
+1. 阅读报告的缺口，核对每个候选的实际文件。命令只读取显式提供的本地片段，不跟随 `locator`。每个采用的候选恰好绑定一次。使用 MP4、MOV、MKV 或 WebM，单画面轨、方形像素、相同尺寸和恒定帧率。逐帧时间戳和源帧数须与声明相符。先在外部完成转速、旋转、合成、变速和占位替换。可只交一组连续镜头试剪。
+2. 默认取各段对应原声，缺音轨的片段保持无声。多音轨、起点不同、需要声音先入或跨镜延续时，显式用 `--mix 已对齐.wav` 提供与全片等长的 PCM 混音。只看画面用 `--mute`。源片始终只读。新目录保存逐帧 PNG、`review.mp4` 与 `candidate-cut.json`。先为逐帧文件预留磁盘空间，检查原文件、声音和实际采用结果。试剪回执仅证明本地这次处理。
+3. 在 `review.html` 逐帧检查并导出批注。`timeline` 为成片帧，`frame` 为从 0 起的镜内帧，`origin` 给出 `revision / segmentId / candidateId / sourceFrame`。`check` 是镜内复查闭区间，在片段边界截断。另行检查接点两侧。若原声遗漏、提前松手或换段后光位跳变，记录具体帧和期望动作。
+4. 保持总长、镜序和各镜剪辑边界，重新核对替换后的交接表，以新作业号生成 `Cut02`。运行 `python -X utf8 $cw screen Cut01 --notes 项目名-Cut01-notes.json --against Cut02 --html compare.html`。点开批注比较同一成片帧。`revisionOrigin` 给出新来源，`changedFrameRanges` 是无损 PNG 画面实际变化的半开区间。`unexpectedSegments` 按原采用段检查误改，`unexpected` 也标出其他镜头或混音计划的变化。改镜序、镜长或画幅后重新初审。批注不能自动批准下一版。
+
+若交接时提供了 `--rhythm` 或 `--video`，审片页可跳到停顿、对白、声音及动作的计划帧。核对同一媒体 ID 绑定的各镜使用同一份内容。遇到 `CUE_SPLICE` 或 `HANDLE_REVIEW`，先听素材，再按实际接点补独立混音。计划时点不会生成台词或字幕。
 
 ## 逐帧批注与返修
 

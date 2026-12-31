@@ -46,6 +46,17 @@ async function checkInstalledLayout(repository, skillName, standalone) {
     const exact = run("read-style-card", ["--json", "CG11", "HW01"]);
     assert.equal(exact.status, 0, exact.stderr);
     assert.deepEqual(JSON.parse(exact.stdout).map(c => c.id), ["CG11","HW01"]);
+    const compact = run("read-style-card", ["--board","--medium=二维","剑客","武侠","破水"]);
+    assert.equal(compact.status,0,compact.stderr);
+    assert.match(compact.stdout,/HW04 视频时间点（未复看）.+#t=/u);
+    assert.ok(compact.stdout.includes("E01"));
+    const fixed = run("read-style-card",["--board","--no-style","固定机位 一镜到底 反转 揭示"]);
+    assert.equal(fixed.status,0,fixed.stderr);
+    assert.match(fixed.stdout,/^\| K07 \|/mu);
+    assert.doesNotMatch(fixed.stdout,/^\| (?:M02|K04|E01) \|/mu);
+    const frames = run("read-style-card", ["--json","--frames","AN01","KR01"]);
+    assert.equal(frames.status,0,frames.stderr);
+    assert.deepEqual(JSON.parse(frames.stdout).map(x=>[x.id,x.frames.length]),[["AN01",3],["KR01",3]]);
     const fixtures = {
       delivery: {
         frameRate: { numerator: 24, denominator: 1 }, totalFrames: 288,
@@ -109,6 +120,14 @@ async function checkInstalledLayout(repository, skillName, standalone) {
     assert.deepEqual(projectPlan.remaining, ["E2"]);
     assert.equal(projectPlan.mediaVerified, false);
     assert.equal(projectPlan.sourceAuthorityVerified, false);
+    const handoff = run("check-handoff",["--project",projectWorkflowPath,"--delivery",paths.delivery,"--review",paths.review,"--scene","A"]);
+    assert.equal(handoff.status,2,handoff.stderr);
+    const summary=JSON.parse(handoff.stdout);
+    assert.equal(summary.valid,true);
+    assert.equal(summary.coverageComplete,false);
+    assert.equal(summary.mediaVerified,false);
+    assert.deepEqual(summary.shots.map(s=>s.cut),[[0,288]]);
+    assert.ok(summary.needsReview.some(issue=>issue.code==="BASELINE_MISSING"));
     assert.deepEqual(await snapshot(directory), projectBefore);
     // Restore the fixture inventory for the existing read-only checks below.
     await rm(projectWorkflowPath);

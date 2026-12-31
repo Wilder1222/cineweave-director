@@ -6,9 +6,9 @@
   "worldId": "world-rain-teahouse",
   "storyboardRef": {
     "kind": "cineweave_codex_storyboard_sequence",
-    "id": "storyboard.rain-teahouse-table-turn-v1",
+    "id": "storyboard.rain-teahouse-escape-v1",
     "version": 1,
-    "contentHash": "sha256:8d49d4b82c16d6f1d72d447ff10a83393dd9261179bf5c0e8d0ce61d7269d86c"
+    "contentHash": "sha256:d390e26f5e4ca456b6a69bee44d01adbc76d0bdcb11f66da9dc204b77de5e9ed"
   },
   "skillReceipt": {
     "repository": "https://github.com/Wilder1222/cineweave-director",
@@ -97,7 +97,7 @@
       "markerId": "marker.table-turn-entry",
       "frame": 0,
       "role": "entry",
-      "note": "从已验证的桌体横置媒资开始，保留正门—临河窗的既有轴线。",
+      "note": "从桌体转向开始，保留正门与临河窗之间的既有轴线，媒体仅为测试声明。",
       "shotId": "shot.rain-teahouse-table-turn-v1"
     },
     {
@@ -119,7 +119,7 @@
     "embedsMedia": false,
     "exportsTimeline": false,
     "humanApprovalRequired": true,
-    "notes": "Production 编排已导入 Draft 与 placeholder；实际 conform、导出和交付仍需精确媒体、人工审批与专用适配器。"
+    "notes": "这是合成剪辑计划。实际套底、导出和交付仍需准确媒体、人工审批与专用适配器。"
   },
   "validation": {
     "rationalTimebase": true,

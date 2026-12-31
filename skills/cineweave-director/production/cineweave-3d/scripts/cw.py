@@ -498,6 +498,8 @@ if __name__ == "__main__":
         "board": HERE / "board.py",
         "compare": HERE / "proof.py",
         "produce": HERE / "production.py",
+        "roughcut": HERE / "candidate_cut.py",
+        "screen": HERE / "screening.py",
         "timeline": HERE / "timeline.py",
         "catalog": script("asset-library", "catalog.py"),
         "tripo": script("tripo", "plan.py"),
@@ -509,7 +511,7 @@ if __name__ == "__main__":
             )
         )
     parser = argparse.ArgumentParser(
-        description="Run a locked 3D shot. Also: cw.py {produce,catalog,timeline,tripo,board,compare,houdini,fx,procedural} --help"
+        description="Run a locked 3D shot. Also: cw.py {produce,roughcut,screen,catalog,timeline,tripo,board,compare,houdini,fx,procedural} --help"
     )
     parser.add_argument("job", type=Path)
     parser.add_argument("--out", type=Path, default=Path(".cw3d"))

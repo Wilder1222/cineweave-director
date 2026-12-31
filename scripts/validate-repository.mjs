@@ -17,7 +17,7 @@ const SKILL_PREFIX = `skills/${SKILL_NAME}`;
 const PLUGIN_PATH = ".codex-plugin/plugin.json";
 const MARKETPLACE_PATH = ".agents/plugins/marketplace.json";
 const LICENSE_PATH = "LICENSE";
-const EXPECTED_VERSION = "3.6.0";
+const EXPECTED_VERSION = "3.7.0";
 const REPOSITORY_ARTIFACTS_PATH = "repository-artifacts.json";
 const REPOSITORY_ARTIFACTS_FORMAT = "cineweave-repository-artifacts/v1";
 // Development records never supply runtime files, contracts, or export roots.
@@ -110,6 +110,9 @@ const DISTRIBUTION_BASE_FILES = [
   `${SKILL_PREFIX}/scripts/check-audio-returns.mjs`,
   `${SKILL_PREFIX}/scripts/check-shot-review.mjs`,
   `${SKILL_PREFIX}/scripts/check-change-impact.mjs`,
+  `${SKILL_PREFIX}/scripts/check-handoff.mjs`,
+  `${SKILL_PREFIX}/scripts/editorial-timeline.mjs`,
+  `${SKILL_PREFIX}/scripts/contract-shape.mjs`,
   `${SKILL_PREFIX}/scripts/parse-json.mjs`,
   `${SKILL_PREFIX}/scripts/read-style-card.mjs`,
 ];
@@ -176,6 +179,7 @@ const EXPECTED_SOURCE_DIRECTORIES = new Map([
     "change-impact.test.mjs",
     "check-delivery.test.mjs",
     "check-shot-review.test.mjs",
+    "handoff.test.mjs",
     "contract-context.test.mjs",
     "evaluations/2026-10-16/ancient-full-flow.json",
     "evaluations/2026-10-16/artifacts/ancient/g0-director-beat-card.svg",
@@ -209,8 +213,10 @@ const EXPECTED_SOURCE_DIRECTORIES = new Map([
     "evaluations/2026-10-16/stage-results-v1.md",
     "evaluations/astra-6.3-model-evals.json",
     "evaluations/cinematic-cases.json",
+    "evaluations/creative-handoff-cases.json",
     "evaluations/jimeng-workflow-workbook-2026-11-05.json",
     "fixtures/ensemble-handoff.json",
+    "fixtures/teahouse-editorial-registry.json",
     "fixtures/studio-director-input-multi.json",
     "fixtures/studio-director-input-v19-structured.json",
     "fixtures/studio-director-input.json",

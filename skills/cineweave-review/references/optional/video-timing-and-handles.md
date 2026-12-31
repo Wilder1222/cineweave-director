@@ -49,6 +49,22 @@
 
 工作表提示和音频区间都是左闭右开，帧长度为 `endFrame - startFrame`；规范 `SequenceRhythmSpec` 的包含末帧窗口使用 `endFrame - startFrame + 1`，两者不得直接互换。采用声音桥时注明 `allowHandle` 与相邻来源／剪辑区间；局部算术通过不证明整段桥接、实际语音结束、响度或口型同步。
 
+## 源帧与成片帧
+
+同一有理数帧率下，源片的可剪窗口是 `[headFrames, headFrames + editFrames)`，成片位置是节点的 `shotId` 与 `[startFrame, endFrame)`。只有源计划时沿用原写法。两者同时出现时，未指定映射就按等长直取。`SequenceRhythmSpec.shotWindows` 的尾帧包含在内，转成这里的右开端点先加一。示例的数字均为帧。
+
+```json
+{
+  "shotId":"S2", "startFrame":72, "endFrame":192,
+  "timing":{"headFrames":12,"editFrames":144,"tailFrames":12},
+  "editMapping":{"mode":"trim","sourceRange":{"startFrame":24,"durationFrames":120}}
+}
+```
+
+源片可剪 `[12,156)`，实际取 `[24,144)` 放到成片 `[72,192)`，两边各 120 帧。只允许 `trim`（等长裁切）或 `retime`（明确变速，仍须看动作和听同步）。`sourceRange` 不得伸出可剪窗口。删掉关键动作或准确台词的区间必须调整。仅在真实跨镜使用的声桥等已有安排时才声明 `allowHandle:true`，写明实际去向并人工听审。它不能用来掩盖缺句。
+
+多条候选拼成一镜时，把片段写入 [EditorialTimelinePlan 与媒体绑定](project-workflow.md#跨表交接)。节点负责生成与剪辑意图，实际回片逐段取用。二者之间的时长、源位置、变速或剪接差异应说明原因并重查受影响的声音。
+
 ## 尾帧陷阱
 
 尾帧条件通常作用于该模式定义的边界，不能假设它在更早的剪辑出点已经到达。如果只有最后一帧满足终态，剪尾会丢掉动作结果。

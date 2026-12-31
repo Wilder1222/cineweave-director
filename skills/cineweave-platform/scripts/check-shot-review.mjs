@@ -161,7 +161,7 @@ export function checkShotReview(worksheet) {
   const expected = new Set(roles.flatMap((role) => worksheet.shotIds.map((id) => pairKey(role, id))));
   const seen = new Set();
   const openItems = [];
-  let hasApplicablePass = false;
+  const applicable = new Set(), passed = new Set();
   let pairErrors = false;
   for (const [index, row] of worksheet.reviews.entries()) {
     const label = `reviews[${index}]`;
@@ -186,7 +186,8 @@ export function checkShotReview(worksheet) {
     if (seen.has(pair)) { errors.push(`${label}：视角与镜头配对重复 ${pair}`); pairErrors = true; }
     seen.add(pair);
     if (["revise", "unknown"].includes(row.status)) openItems.push({ role: row.role, shotId: row.shotId, status: row.status });
-    if (row.status === "pass") hasApplicablePass = true;
+    if (row.status !== "not_applicable") applicable.add(row.shotId);
+    if (row.status === "pass") passed.add(row.shotId);
   }
   const missing = [...expected].filter((pair) => !seen.has(pair)).map((pair) => {
     const [role, shotId] = JSON.parse(pair);
@@ -206,10 +207,12 @@ export function checkShotReview(worksheet) {
     prompt = { nonWhitespaceCodePoints: count, limit: limit ?? null };
   }
   const coverageComplete = !pairErrors && !missing.length && new Set(roles).size === roles.length && new Set(worksheet.shotIds).size === worksheet.shotIds.length && (cameraScope === undefined || Boolean(cameraLanguage?.coverageComplete));
+  const exemptShotIds = worksheet.shotIds.filter(id => !applicable.has(id) && roles.every(role => seen.has(pairKey(role,id))));
   const valid = errors.length === 0;
   return {
     valid, scope: "plan_only", coverageComplete,
-    reviewComplete: valid && coverageComplete && !openItems.length && hasApplicablePass,
+    reviewComplete: valid && coverageComplete && !openItems.length && passed.size > 0 && !exemptShotIds.length,
+    exemptShotIds,
     expectedRows: expected.size, missing, openItems, prompt, errors, ...(cameraLanguage ? { cameraLanguage } : {}),
     limitation: "仅检查工作表一致性，不核验引用内容、艺术质量、媒体、权利、批准或实际执行。",
   };
@@ -233,7 +236,8 @@ async function main() {
   const result = checkShotReview(worksheet);
   console.log(JSON.stringify({ ...result, localization: {
     locale: "zh-CN",
-    summary: !result.valid ? "输入或覆盖检查未通过。" : result.reviewComplete ? "规划评审已完成；实际媒体仍未核验。" : "输入有效，评审仍有未决项或没有适用的通过项。",
+    summary: !result.valid ? "输入或覆盖检查未通过。" : result.reviewComplete ? "规划评审已完成；实际媒体仍未核验。" :
+      result.exemptShotIds.length ? "仍有整镜豁免，须核对评审范围：" + result.exemptShotIds.join("、") : "输入有效，评审仍有未决项或没有适用的通过项。",
   } }, null, 2));
   // 0：评审表完成；1：格式或一致性错误；2：有效但评审未解决。
   process.exitCode = !result.valid ? 1 : result.reviewComplete ? 0 : 2;

@@ -8,12 +8,155 @@ import {resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {suite,plan,grade,score,fingerprint,build} from "../scripts/evaluate-behavior.mjs";
 import {verifyStyleIndex} from "../scripts/generate-style-index.mjs";
-import {createStyleIndex,explainStyles,readStyleCards,readStyleInventory,STYLE_DOCUMENTS} from "../skills/cineweave-director/scripts/read-style-card.mjs";
+import {createStyleIndex,explainStyles,firstDraft,matchesFrameHeader,referenceFrames,readStyleCards,readStyleInventory,STYLE_DOCUMENTS} from "../skills/cineweave-director/scripts/read-style-card.mjs";
 
 const root = fileURLToPath(new URL("../skills/cineweave-director/",import.meta.url));
+test("compact drafts load the selected route and respect locks, medium and exclusions",async()=>{
+  const gallery=resolve(root,"not-a-gallery");
+  const board=await firstDraft("剑客 破水 武侠",{board:true,medium:"二维",gallery});
+  assert.match(board,/HW04@r\d+ 国风水墨/u);
+  assert.match(board,/HW04 视频时间点（未复看）.+#t=[\d.]+\)/u);
+  assert.ok(board.includes("E01") && board.includes("F01") && !board.includes("短时长剧本的试读"));
+  assert.ok(!board.includes("![") && !board.includes("SD08") && board.length<2000);
+  const detail=await firstDraft("国风水墨 武侠 水弧包住腰部",{board:true,medium:"二维",gallery});
+  assert.match(detail,/C · 水弧包住腰部。/u);
+  assert.ok(!detail.includes("五指张开"));
+  const [locked]=await referenceFrames(["KR01"],{all:false,brief:"窗光 嘴角，不要夜空和远处城市灯光",gallery});
+  assert.deepEqual(locked.frames.map(f=>f.label),["B"]);
+  const chosen=async(id,brief)=>(await referenceFrames([id],{brief,all:false,gallery}))[0].frames[0];
+  assert.equal((await chosen("MG02","人物抬眸，俯拍")).label,"B");
+  assert.equal((await chosen("KR01","前景肩膀失焦")).label,"C");
+  assert.equal((await chosen("SD03","白发，不要泪光")).label,"C");
+  assert.equal((await chosen("SD03","眼纹，避免银发")).label,"B");
+  assert.equal((await chosen("SD03","眼中泪光 白发")).label,"A");
+  assert.equal((await chosen("SD03","不要白发")).label,"A");
+  assert.deepEqual((await referenceFrames(["SD03"],{brief:"白发",all:true,gallery}))[0].frames.map(x=>x.label),["A","B","C"]);
+  const marathon=await firstDraft("参考马拉松风格 面部眼眶 面板接缝",{board:true,gallery});
+  assert.equal(marathon.match(/^([A-Z]{2}\d{2})@r\d+/mu)?.[1],"AN01");
+  assert.match(marathon,/AN01@r\d+ [^\n]+\nB · 面部/u);
+  const both=await firstDraft("前任 都市爱情 重逢 递伞",{board:true,story:true,exclude:["KF01"],medium:"真人",gallery});
+  assert.match(both,/KR01 独立图片（未复看）/u);
+  assert.equal(both.split("KR01@r").length,2);
+  assert.ok(both.includes("短时长剧本的试读") && both.includes("E01") && !both.includes("#t="));
+  const declined=await firstDraft("都市爱情 只要正文 不要推荐",{story:true,noStyle:true});
+  assert.ok(!declined.includes("https://") && !declined.includes("!["));
+  const animation=await firstDraft("无对白动画 关键帧 木偶追着风筝跳过台阶",{story:true,noStyle:true});
+  assert.match(animation,/关键帧[\s\S]+高度[\s\S]+反向[\s\S]+载体[\s\S]+接稳/u);
+  assert.ok(!board.includes("各帧首句"));
+  const unrelated=await firstDraft("文件名按拼音排序",{board:true,gallery});
+  assert.ok(!unrelated.includes("https://") && !unrelated.includes("!["));
+  const paper=await firstDraft("动画默剧 山谷飞行 纸艺",{story:true,medium:"二维",gallery});
+  assert.match(paper,/近似参考[\s\S]+MG05@r\d+[\s\S]+#t=/u);
+  const action=await firstDraft("动画 骑车起跳越过沟渠 手绘",{board:true,gallery});
+  assert.match(action,/近似参考[\s\S]+KL04@r\d+[\s\S]+#t=/u);
+  const other=await firstDraft("动画 起跳训练 骑车 手绘",{story:true,gallery});
+  assert.match(other,/近似参考[\s\S]+KL03@r\d+[\s\S]+#t=/u);
+  await assert.rejects(firstDraft("武侠",{board:true,medium:"真人",style:"三渲二"}),/conflicting/u);
+});
+test("初稿随观众要看懂的变化选镜，尊重单镜、固定机位与排除条件",async()=>{
+  const draft=brief=>firstDraft(brief,{board:true,noStyle:true});
+  const ids=text=>[...text.matchAll(/^\| ([KCMFE]\d{2}) \|/gmu)].map(m=>m[1]);
+  const results = new Set();
+  for (const [brief,required,absent] of [
+    ["悬疑 反转 揭示",["K04","K07","M02"],["E03","M03"]],
+    ["赛车 追逐 弯道",["K05","M03"],["K04","E03"]],
+    ["对话 夫妻 沉默",["K03","E03"],["M03","M06"]],
+    ["无对白 纪录片 等待",["M11","C08"],["E03","K03","M03"]],
+    ["递伞 手部接触",["F01","E01"],["M06"]],
+    ["声音先入 敲门",["E04"],["M03"]],
+    ["赛车只在电视里出现，夫妻对话，不要追逐",["E03"],["M03","K05"]],
+    ["固定机位 一镜到底 反转 揭示",["K07"],["M02","M08","K04","E01","E02","E03"]],
+    ["固定中近景 单镜 破水 交接",["F01"],["M06","M07","E01"]],
+  ]) {
+    const guide=await draft(brief), chosen=ids(guide);
+    assert.ok(chosen.length>0 && chosen.length<=6 && chosen.length===new Set(chosen).size);
+    for(const id of required)assert.ok(chosen.includes(id),brief+" "+chosen);
+    for(const id of absent)assert.ok(!chosen.includes(id),brief+" "+chosen);
+    assert.ok(!guide.includes("https://") && guide.length<1800);
+    results.add(chosen.join("|"));
+  }
+  assert.ok(results.size>=7);
+});
+test("standalone frame links cover all visual cards without requiring a media cache",async()=>{
+  const index=await createStyleIndex();
+  const groups=await referenceFrames(index.cards.map(c=>c.id),{gallery:resolve(root,"missing-gallery")});
+  assert.equal(groups.length,50);
+  for (const card of groups) {
+    assert.deepEqual(card.frames.map(f=>f.label),["A","B","C"]);
+    for (const frame of card.frames) {
+      assert.equal(frame.preview,null);
+      assert.ok(frame.caption && frame.link.includes("未复看") && frame.link.includes(card.id));
+      assert.equal(frame.link.includes("#t="),!["AN01","KR01"].includes(card.id));
+    }
+  }
+  await assert.rejects(referenceFrames(["HW04@r99"]),/current revision/u);
+  await assert.rejects(referenceFrames(["CG01"]),/Expected three frame references/u);
+});
+test("local frame previews require matching provenance, unique entries, bytes and dimensions",async t=>{
+  const gallery=await mkdtemp(resolve(tmpdir(),"cw gallery (test) #"));
+  t.after(()=>rm(gallery,{recursive:true,force:true}));
+  await mkdir(resolve(gallery,"frames"));
+  // Synthetic fixture exercises the resolver only. No media are distributed.
+  const bytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64");
+  const [card]=await readStyleCards(["HW04"]);
+  const [,source,clip,time]=card.text.match(/^\[[^\]]+\]\((https:\/\/[^)]+)\).+?\[A [^\]]+\]\((https:\/\/[^)#]+)#t=([\d.]+)\)/mu);
+  const file="frames/HW04-A.png";
+  const row={id:card.id,revision:card.revision,name:card.name,file,width:1,height:1,source,clip,seconds:Number(time),
+    sha256:createHash("sha256").update(bytes).digest("hex")};
+  const skillRoot=resolve(gallery,"skill");
+  await mkdir(resolve(skillRoot,"references/optional"),{recursive:true});
+  const input=(await readFile(resolve(root,card.path),"utf8")).replace(card.text,card.text.replace(/ · \d+×\d+ · \[A /u," · 1×1 · [A "));
+  await writeFile(resolve(skillRoot,card.path),input);
+  await writeFile(resolve(gallery,file),bytes);
+  const load=async entries=>{
+    await writeFile(resolve(gallery,"frames.json"),JSON.stringify(entries));
+    const [item]=await referenceFrames(["HW04"],{gallery,skillRoot});
+    return item.frames;
+  };
+  const frames=await load([row]);
+  assert.ok(frames[0].preview?.includes("%28test%29%20%23"));
+  assert.match(frames[0].preview,/^!\[HW04 A .+\]\(.+\/HW04-A\.png\)$/u);
+  assert.deepEqual(frames.slice(1).map(f=>f.preview),[null,null]);
+  // C matches the description, but only A is available. Keep A and A's source together.
+  const [alternate]=await referenceFrames(["HW04"],{gallery,skillRoot,all:false,brief:"水弧包住腰部"});
+  assert.deepEqual(alternate.frames,[frames[0]]);
+  const [absent]=await referenceFrames(["HW04"],{gallery:resolve(gallery,"missing"),skillRoot,all:false,brief:"水弧包住腰部"});
+  assert.deepEqual(absent.frames,[frames[2]]);
+  const b={...row,file:"frames/HW04-B.png",seconds:Number(card.text.match(/\[B ([\d.]+)s\]/u)[1])};
+  await writeFile(resolve(gallery,b.file),bytes);
+  const group=await load([row,b]);
+  assert.ok(group[1].preview?.includes("HW04-B.png"));
+  const pick=async(brief,offerTies=true)=>(await referenceFrames(["HW04"],{gallery,skillRoot,all:false,brief,offerTies}))[0].frames;
+  assert.deepEqual(await pick("渡口"),group.slice(0,2));
+  assert.deepEqual(await pick("肩线"),[group[1]]);
+  assert.deepEqual(await pick("渡口",false),[group[0]]);
+  await load([]);
+  assert.deepEqual(await pick("水弧包住腰部"),[frames[2]]);
+  for (const entries of [[row,row],[],null,...[
+    {clip:clip+"-other"},{seconds:99},{revision:0},{source:"elsewhere"},{width:2},
+    {sha256:"0".repeat(64)},{file:"../other.png"},{id:"MG07"},{name:"wrong"},
+  ].map(change=>[{...row,...change}])]) {
+    const [fallback]=await load(entries);
+    assert.equal(fallback.preview,null);
+    assert.equal(fallback.link,frames[0].link);
+  }
+  await writeFile(resolve(gallery,file),Buffer.alloc(90));
+  assert.equal((await load([row]))[0].preview,null);
+});
+test("header inspection handles WebP stills with JPEG filenames and rejects mismatched media",()=>{
+  const webp=Buffer.alloc(30);
+  webp.write("RIFF");webp.writeUInt32LE(22,4);webp.write("WEBPVP8X",8);
+  webp.writeUInt32LE(10,16);webp.writeUIntLE(2499,24,3);webp.writeUIntLE(1250,27,3);
+  assert.ok(matchesFrameHeader(webp,2500,1251,true));
+  assert.ok(!matchesFrameHeader(webp,2500,1252,true));
+  assert.ok(!matchesFrameHeader(webp,2500,1251,false));
+  assert.ok(!matchesFrameHeader(Buffer.alloc(0),1,1,true));
+  assert.ok(!matchesFrameHeader(Buffer.alloc(50),1,1,true));
+});
 test("behavior plan keeps prompts blind, covers implicit, suppression and multi-turn tasks",()=>{
-  assert.equal(new Set(suite.cases.map(c=>c.id)).size,29);
-  assert.equal(suite.cases.length,29);
+  assert.equal(new Set(suite.cases.map(c=>c.id)).size,37);
+  assert.equal(suite.cases.length,37);
+  assert.equal(plan().cases.flatMap(task=>task.turns).length,59);
   for(const category of ["implicit","suppress","followup"]){
     const tasks=suite.cases.filter(c=>c.category===category);
     assert.equal(tasks.length,4);
@@ -72,7 +215,7 @@ test("conversation replay checks intermediate quotes, corrected input order, and
   assert.equal(replay(r=>r.turns[2].observed=false).status,"pending");
   assert.equal(replay(r=>r.review.replacePremise.pass=false).status,"fail");
   assert.equal(replay(r=>r.turns[0].loaded.pop()).status,"fail");
-  for(const file of [style,production]){
+  for(const file of [style,production,evidenceFor("skills/cineweave-director/scripts/read-style-card.mjs")]){
     assert.equal(replay(r=>r.turns[2].loaded.push(file)).status,"fail");
   }
 });
@@ -258,9 +401,35 @@ test("machine constraints override favorable manual assessments",()=>{
   assert.equal(grade(fast.task,fast.run).status,"fail");
   const changed=sample(1);
   assert.equal(grade(changed.task,changed.run).status,"fail");
+  changed.run.turns[0].output+="她说“不要收好，别回头”";
+  assert.equal(grade(changed.task,changed.run).status,"fail");
+  changed.run.turns[0].output+="\n<台词>收好，别回头</台词>";
+  assert.equal(grade(changed.task,changed.run).status,"pass");
   const single=sample();
   Object.values(single.run.review)[0].evidence="x";
   assert.equal(grade(single.task,single.run).status,"pending");
+});
+test("盲评需要独立复述，多轮修改分别统计误伤镜号，漏填不能记零",()=>{
+  const a=sample(29);
+  assert.equal(grade(a.task,a.run).status,"pending");
+  a.run.viewer={id:"test-reader",blind:true,readback:"先看见门，再认出链子是从内侧锁上的。"};
+  assert.equal(grade(a.task,a.run).status,"pass");
+  a.run.viewer.id=a.run.reviewer;
+  assert.equal(grade(a.task,a.run).status,"pending");
+  const {task,run}=sample(34);
+  const first=run.turns[0];
+  run.turns=plan().cases.find(row=>row.id===task.id).turns.map(input=>({...first,input}));
+  assert.equal(grade(task,run).status,"pending");
+  run.revision={turn:3,changedShotIds:["S2","S3"]};
+  const bad=grade(task,run);
+  assert.equal(bad.status,"fail");assert.deepEqual(bad.unexpectedShotIds,["S3"]);
+  run.revision.changedShotIds=["S2"];
+  const good=grade(task,run);
+  assert.equal(good.status,"pass");assert.deepEqual(good.unexpectedShotIds,[]);
+  run.revision.changedShotIds=[];
+  assert.equal(grade(task,run).status,"fail");
+  run.revision.changedShotIds=["S2","S2"];
+  assert.equal(grade(task,run).status,"pending");
 });
 test("CLI replays a separate capture and rejects edited responses",async t=>{
   const folder=await mkdtemp(resolve(tmpdir(),"cw-eval-"));
@@ -350,6 +519,22 @@ test("ranking separates explicit scope and background screens from positive stor
   assert.equal(r.candidates[0].id,"KR01");
   assert.ok(!r.candidates.some(c=>c.id==="KF01"));
   assert.equal((await explainStyles("赛车手夺冠，避免都市爱情风格")).candidates[0].id,"KF01");
+  const related=await explainStyles("动画默剧 纸艺",{medium:"二维",briefOnly:true});
+  assert.equal(related.candidates[0].approximate,true);
+  assert.deepEqual(related.candidates[0].subjects,["纸艺"]);
+  const exact=await explainStyles("水彩绘本 纸艺",{medium:"二维",briefOnly:true});
+  assert.equal(exact.candidates[0].id,"HW03");
+  assert.ok(!exact.candidates[0].approximate);
+  for (const [text,options] of [
+    ["立体 纸艺动画",{}],["实拍和动画 骑车 手绘",{}],
+    ["纸艺课和手绘本", {medium:"二维"}],["动画 手绘", {}],
+    ["纸艺", {medium:"真人"}],["动画 纸艺",{medium:"二维",exclude:["MG05"]}],
+    ["动画 骑车 手绘，不要日系",{}],["动画 骑车 手绘",{exclude:["日系手绘"]}],
+    ["动画 教室里的纸飞机", {medium:"二维"}],["动画 纸艺，不要推荐画风",{medium:"二维"}],
+  ]) {
+    const report=await explainStyles(text,{...options,briefOnly:true});
+    assert.ok(report.candidates.every(c=>c.id!=="MG05" && !c.style.endsWith("手绘")),text);
+  }
 });
 
 test("station reunions need relationship evidence before suggesting a romantic treatment",async()=>{

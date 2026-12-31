@@ -7,8 +7,10 @@ import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 
 const raw = await readFile(new URL("../tests/evaluations/astra-6.3-model-evals.json",import.meta.url),"utf8");
+const workflow = await readFile(new URL("../tests/evaluations/creative-handoff-cases.json",import.meta.url),"utf8");
 export const suite = JSON.parse(raw);
-export const fingerprint = createHash("sha256").update(raw).digest("hex");
+suite.cases.push(...JSON.parse(workflow));
+export const fingerprint = createHash("sha256").update(raw).update("\0").update(workflow).digest("hex");
 const sha = data => createHash("sha256").update(data).digest("hex");
 const root = new URL("../",import.meta.url);
 const read = path => readFile(new URL(path,root));
@@ -16,7 +18,7 @@ const version = JSON.parse(await read("package.json")).version;
 const director = "skills/cineweave-director/SKILL.md";
 const brief = "skills/cineweave-director/references/routes/brief-world.md";
 const productionOnly = new Set([
-  "resources/story-styles.tsv", "resources/style-index.json",
+  "resources/story-styles.tsv", "resources/style-index.json", "scripts/read-style-card.mjs",
   "references/optional/short-film-creation.md", "references/optional/scene-directing-pipeline.md",
 ].map(path=>"skills/cineweave-director/"+path));
 const meaningful = value => typeof value==="string"
@@ -61,6 +63,11 @@ function prompts(task) {
 export function plan() {
   return {fingerprint,version,buildDigest:build.digest,cases:suite.cases.map(task=>({id:task.id,turns:prompts(task)}))};
 }
+function includesExactLine(output,line) {
+  // Only a whole spoken line, quotation or labelled text can satisfy a lock.
+  const literal=line.replace(/[.*+?^${}()|[\]\\]/gu,"\\$&");
+  return new RegExp(`(?:^|[“「『"'：:>])[ \\t]*${literal}[ \\t]*(?=$|[”」』"'<])`,"mu").test(output);
+}
 export function grade(task,run) {
   const failures=[],pending=[];
   const turns=run.turns;
@@ -103,7 +110,7 @@ export function grade(task,run) {
   const {maxLoadedReferences,mustPreserveExactDialogue}=task.expectedBehavior;
   if(references.size>maxLoadedReferences) failures.push("reference budget exceeded");
   const output=String(turns.at(-1)?.output??"");
-  if(mustPreserveExactDialogue && !output.includes(mustPreserveExactDialogue)) failures.push("changed dialogue");
+  if(mustPreserveExactDialogue && !includesExactLine(output,mustPreserveExactDialogue)) failures.push("changed dialogue");
   if (task.category==="suppress" && /主推|推荐画风|风格推荐|参考画面|视频视觉风格库/u.test(output)) failures.push("unrequested style advice");
   if (task.id==="eval-18-copyedit" && output.trim()!=="她走进房间，轻轻合上门。") failures.push("scope drift");
   if (task.id==="eval-16-dialogue-only" && output.trim().split(/[\r\n\v\f\u0085\u2028\u2029]/u).length!==1) failures.push("more than one line");
@@ -115,7 +122,25 @@ export function grade(task,run) {
         typeof cited!=="string" || !cited.includes(review.quote)) pending.push(criterion);
     else if (!review.pass) failures.push(criterion);
   }
-  return {id:task.id,runId:run.runId,policy,loaded,failures,pending,status:pending.length?"pending":failures.length?"fail":"pass"};
+  if(task.category==="audience"){
+    const viewer=run.viewer;
+    if(!identifier(viewer?.id) || viewer.id===run.reviewer || viewer.blind!==true ||
+       !nonempty(viewer.readback) || meaningful(viewer.readback).length<2)
+      pending.push("independent blind readback missing");
+  }
+  const metrics={};
+  if(task.revisionScope){
+    const {allowed,turn}=task.revisionScope;
+    const ids=run.revision?.changedShotIds;
+    if(run.revision?.turn!==turn || !Array.isArray(ids) || !ids.every(identifier) || new Set(ids).size!==ids.length)
+      pending.push("changed shot evidence missing");
+    else {
+      metrics.unexpectedShotIds=ids.filter(id=>!allowed.includes(id));
+      if(metrics.unexpectedShotIds.length) failures.push("out-of-scope shot changes");
+      if(allowed.some(id=>!ids.includes(id))) failures.push("requested shot not revised");
+    }
+  }
+  return {id:task.id,runId:run.runId,policy,loaded,failures,pending,...metrics,status:pending.length?"pending":failures.length?"fail":"pass"};
 }
 export function score(log,captures=[]) {
   if (log.fingerprint!==fingerprint || !Array.isArray(log.runs)) throw Error("Trace suite mismatch");
@@ -147,8 +172,11 @@ export function score(log,captures=[]) {
   const {host,model,version:reportedVersion}=log.runs[0]??{};
   const targetMatched=model===suite.targetHostModel;
   const passedOnHost=!missing.length && rows.every(r=>r.status==="pass");
+  const measured=rows.filter(row=>row.status!=="pending" && row.unexpectedShotIds);
+  const revisionChecks={measuredRuns:measured.length,
+    unexpectedShotCount:measured.length ? measured.reduce((n,row)=>n+row.unexpectedShotIds.length,0) : null};
   return {host,model,reportedVersion,buildDigest:build.digest,targetHostModel:suite.targetHostModel,
-    targetMatched,rows,missing,passedOnHost,complete:targetMatched && passedOnHost};
+    targetMatched,rows,missing,revisionChecks,passedOnHost,complete:targetMatched && passedOnHost};
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
   const [mode,file,events]=process.argv.slice(2);

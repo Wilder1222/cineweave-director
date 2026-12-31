@@ -18,7 +18,8 @@ const ROUTE_NAMES = Object.freeze([
 const HELPERS = Object.freeze([
   "adapt-studio-input.mjs",
   "check-delivery.mjs", "check-video-plan.mjs", "check-audio-returns.mjs",
-  "check-shot-review.mjs", "check-change-impact.mjs", "parse-json.mjs", "read-style-card.mjs",
+  "check-shot-review.mjs", "check-change-impact.mjs", "check-handoff.mjs", "editorial-timeline.mjs", "contract-shape.mjs",
+  "parse-json.mjs", "read-style-card.mjs",
 ]);
 const ENTRY_FILES = new Set(["SKILL.md", "agents/openai.yaml"]);
 const PLUGIN_FILE = ".codex-plugin/plugin.json";
@@ -231,6 +232,7 @@ export const PRODUCTION_FILES = Object.freeze([
   "production/cineweave-3d/scripts/production.py",
   "production/cineweave-3d/scripts/screening.html",
   "production/cineweave-3d/scripts/screening.py",
+  "production/cineweave-3d/scripts/candidate_cut.py",
   "production/cineweave-3d/scripts/timeline.py",
   "production/cineweave-asset-library/guide.md",
   "production/cineweave-asset-library/scripts/catalog.py",

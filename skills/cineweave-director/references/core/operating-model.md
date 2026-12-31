@@ -90,13 +90,17 @@ CineWeave 导演是总入口与导演核心；内部路由保持领域权威，�
 
 ## 规划边界
 
-本 Skill 编写和评审创作产物，不调用供应商、不运行适配器、不安装模型、不写入生成媒体、不批准素材权利，也不宣称计划结果已经存在。`PromptProjectionPlan`、`RenderPlan`、能力匹配、画布装配、剪辑和调色产物都只是供外部工作流使用的计划。
+按请求区分三种交付，分别记录依据。任何路径都不自动批准素材权利。
+
+- **平台交接**　`PromptProjectionPlan`、`RenderPlan`、能力匹配、画布装配、剪辑和调色文件只表达计划。只读检查器不调用供应商、不安装模型、不运行外部适配器。用积分试片先核对[平台预算与执行范围](../optional/video-platform-adaptation.md)。
+- **宿主交图**　明确要图且宿主生成能力可用时，按当前授权执行，交实际返回的图或可访问文件。提示词、出处链接和示意板各自标清用途。未返回或未复看时保留对应缺口。
+- **本地制作**　导演按明确任务调用本地三维渲染、已有候选试剪或审片工具。只用已指定的素材，记录镜号、采用区间、作业与实际产物。渲染完成、技术对账、逐帧观察、听审和采用决定分别记录。纯文字、平台选型、单项诊断止于所请求范围。
 
 平台适配方案必须绑定精确的提示词母稿和能力证据，列出模型／界面默认值及兼容性未知项，并止于人工交接。宣称执行已核验时，必须有实际返回的准确元数据和文件。即使元数据缺失，也可以对可访问媒体开展限定范围的视觉或听觉评审，但缺失内容必须标为未知。
 
 ## 制作与交接
 
-仅明确要求完整制作、全套镜头生产包或正式场次时走 G0–G7。上游调整后刷新受影响的交付物。普通文本任务止于请求阶段。
+仅明确要求完整制作、全套镜头生产包或正式场次时走 G0–G7。单独完整视觉开发交 [G1 六项](../optional/stage-deliverables.md#g1-六类结果的内容要求)，单卡只交该卡。上游调整后刷新受影响的交付物。普通文本任务止于请求阶段。
 
 - 完整制作按需查[短片](../optional/short-film-creation.md)、[场次](../optional/scene-directing-pipeline.md)、[高约束场次](../optional/scene-directing-pipeline.md#高约束场次从导演母稿到逐镜验收)和[阶段产物](../optional/stage-deliverables.md)。交真实正文和可打开图卡，G1 六卡不得只列文件名。综合评审或正式定稿按[六视角评审](../optional/ensemble-direction-and-review.md)逐镜覆盖。
 - 视觉开发时用 `scripts/read-style-card.mjs` 按[名称或编号](../routes/style.md#按风格名称调用与独立组合)查 68 张色彩与人物卡及 [50 张视频视觉卡](../optional/video-style-presets.md)。按需查[影视](../optional/film-television-reference-library.md)、[镜头](../optional/cinematic-patterns.md#镜头语言与叙事作用词典)、[导演风格](../optional/master-style-presets.md)。

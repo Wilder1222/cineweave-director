@@ -18,7 +18,8 @@ const PROJECTION = "cineweave_codex_prompt_projection_plan";
 const HELPERS = [
   "adapt-studio-input.mjs",
   "check-delivery.mjs", "check-video-plan.mjs", "check-audio-returns.mjs",
-  "check-shot-review.mjs", "check-change-impact.mjs", "parse-json.mjs", "read-style-card.mjs",
+  "check-shot-review.mjs", "check-change-impact.mjs", "check-handoff.mjs", "editorial-timeline.mjs", "contract-shape.mjs",
+  "parse-json.mjs", "read-style-card.mjs",
 ];
 const sort = (values) => [...values].sort((left, right) => left.localeCompare(right, "en"));
 const clone = (value) => structuredClone(value);
@@ -296,23 +297,24 @@ test("temporary catalogs load exact identities and reject filesystem-controlled 
   await assert.rejects(() => loadSkillCatalog(source), /fields mismatch/);
 });
 
-test("P1 plugin contains the registered 216 files; director leaf contains 215 files", () => {
+test("P1 plugin contains the registered 220 files; director leaf contains 219 files", () => {
   const value = fixture();
   const plugin = plan(value);
-  assert.equal(plugin.files.length, 216);
+  assert.equal(plugin.files.length, 220);
   assert.ok(plugin.files.includes(`${CORE}/production/cineweave-3d/scripts/cw.py`));
   assert.ok(plugin.files.includes(`${CORE}/production/cineweave-3d/scripts/proof.py`));
   assert.ok(plugin.files.includes(`${CORE}/production/cineweave-3d/scripts/production.py`));
   assert.ok(plugin.files.includes(`${CORE}/production/cineweave-3d/scripts/screening.html`));
   assert.ok(plugin.files.includes(`${CORE}/production/cineweave-3d/scripts/screening.py`));
+  assert.ok(plugin.files.includes(`${CORE}/production/cineweave-3d/scripts/candidate_cut.py`));
   assert.ok(plugin.files.includes(`${CORE}/production/cineweave-houdini/guide.md`));
   assert.equal(plugin.files.filter((f) => f.endsWith("/SKILL.md")).length, 1);
-  assert.equal(plugin.sourceFiles.length, 216);
+  assert.equal(plugin.sourceFiles.length, 220);
   assert.deepEqual(plugin.files, value.files);
   assert.deepEqual(plugin.exports.map((entry) => entry.source), value.files);
   assert.ok(plugin.exports.every((entry) => entry.source === entry.destination));
   assert.deepEqual(plugin.skills.map((skill) => skill.name), [DIRECTOR]);
-  assert.equal(plugin.skills[0].files.length, 214);
+  assert.equal(plugin.skills[0].files.length, 218);
   assert.equal(plugin.skills[0].root, CORE);
   assert.equal(plugin.skills[0].sourceRoot, CORE);
   assert.equal(plugin.skills[0].destinationRoot, CORE);
@@ -320,8 +322,8 @@ test("P1 plugin contains the registered 216 files; director leaf contains 215 fi
   assert.equal(plugin.skills[0].targetKinds.length, 43);
 
   const leaf = plan(value, { type: "skill", name: DIRECTOR });
-  assert.equal(leaf.files.length, 215);
-  assert.equal(leaf.sourceFiles.length, 215);
+  assert.equal(leaf.files.length, 219);
+  assert.equal(leaf.sourceFiles.length, 219);
   assert.equal(leaf.skills[0].root, ".");
   assert.equal(leaf.skills[0].destinationRoot, ".");
   assert.ok(leaf.files.includes("SKILL.md") && leaf.files.includes("LICENSE"));
@@ -330,18 +332,18 @@ test("P1 plugin contains the registered 216 files; director leaf contains 215 fi
   assert.deepEqual(leaf.skills[0].files, sort(value.files.filter((path) => path.startsWith(`${CORE}/`)).map((path) => path.slice(CORE.length + 1))));
 });
 
-test("enabled specialists reuse all 180 core files and replace only their two authoring surfaces", async (t) => {
+test("enabled specialists reuse all 183 core files and replace only their two authoring surfaces", async (t) => {
   for (let stage = 2; stage <= 4; stage += 1) {
     await t.test(`stage ${stage}`, () => {
       const value = fixture(stage);
       const exported = plan(value);
-      assert.equal(exported.files.length, 36 + 180 * stage);
-      assert.equal(exported.sourceFiles.length, 216 + 2 * (stage - 1));
+      assert.equal(exported.files.length, 37 + 183 * stage);
+      assert.equal(exported.sourceFiles.length, 220 + 2 * (stage - 1));
       assert.equal(exported.exports.length, exported.files.length, "one source may have several destinations");
       assert.deepEqual(exported.skills.map((skill) => skill.name), NAMES.slice(0, stage));
       for (const skill of exported.skills) {
-        assert.equal(skill.files.length, skill.name === DIRECTOR ? 214 : 180);
-        assert.equal(skill.exports.length, skill.name === DIRECTOR ? 214 : 180);
+        assert.equal(skill.files.length, skill.name === DIRECTOR ? 218 : 183);
+        assert.equal(skill.exports.length, skill.name === DIRECTOR ? 218 : 183);
         assert.equal(skill.sourceRoot, skill.name === DIRECTOR ? CORE : `skill-sources/${skill.name}`);
         for (const key of ["contracts", "lifecycle", "index"]) assert.equal(skill[key], value[key]);
         assert.deepEqual(skill.actualKinds, contracts.contractKinds.filter((kind) => {
@@ -355,7 +357,7 @@ test("enabled specialists reuse all 180 core files and replace only their two au
           assert.equal(entry.source, `${ownEntry ? skill.sourceRoot : CORE}/${local}`);
         }
         const leaf = plan(value, { type: "skill", name: skill.name });
-        assert.equal(leaf.files.length, skill.name === DIRECTOR ? 215 : 181);
+        assert.equal(leaf.files.length, skill.name === DIRECTOR ? 219 : 184);
         assert.deepEqual(leaf.exports, sort([...skill.exports.map((entry) => entry.destination.slice(skill.destinationRoot.length + 1)), "LICENSE"]).map((destination) => ({
           source: destination === "LICENSE" ? "LICENSE" : skill.exports.find((entry) => entry.destination === `${skill.destinationRoot}/${destination}`).source,
           destination,
@@ -372,7 +374,7 @@ test("export plan does not discover or create authoring roots from disk", async 
   await writeFile(join(source, "skills", "cineweave-extra", "rogue.md"), "must not export", "utf8");
   const model = validateSkillCatalog(await loadSkillCatalog(source), value);
   const exported = createSkillExportPlan(source, model, value);
-  assert.equal(exported.files.length, 396);
+  assert.equal(exported.files.length, 403);
   assert.ok(exported.sourceFiles.includes(`skill-sources/${PLATFORM}/SKILL.md`));
   assert.ok(!exported.files.some((path) => path.includes("cineweave-extra")));
   assert.deepEqual(sort(await readdir(source)), ["skill-catalog.json", "skills"]);
