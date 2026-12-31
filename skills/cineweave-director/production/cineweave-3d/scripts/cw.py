@@ -180,9 +180,17 @@ def run(a):
     blender = a.blender or os.getenv("CW_BLENDER") or shutil.which("blender")
     if not blender:
         raise ValueError("Set CW_BLENDER to blender executable")
-    version = subprocess.check_output(
-        [blender, "--version"], text=True, encoding="utf8", errors="replace"
-    ).splitlines()[0]
+    # A launcher can return success without forwarding the version banner.
+    # Retry just the read-only probe. Never stage a job with an empty lock.
+    for _ in range(2):
+        banner = subprocess.check_output(
+            [blender, "--version"], text=True, encoding="utf8", errors="replace"
+        ).strip()
+        if banner:
+            version = banner.splitlines()[0]
+            break
+    else:
+        raise ValueError(f"No version output from {blender} --version")
     lock = {"config": cfg, "blender": version, "inputs": {}, "tools": {}}
 
     def pin(k, file):

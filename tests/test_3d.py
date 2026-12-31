@@ -49,6 +49,22 @@ class Pipeline(unittest.TestCase):
         cfg["cast"][0]["file"] = str(SKILL / "assets/Probe.glb")
         self.write("job.json", cfg | updates)
 
+    def test_empty_version_probe(self):
+        import runpy
+        from unittest.mock import patch
+
+        self.job()
+        with patch.object(sys, "path", [str(CLI.parent), *sys.path]), patch.object(
+            sys, "argv", [str(CLI), str(self.root / "job.json"), "--plan",
+                          "--blender", sys.executable]
+        ), patch.object(sys, "dont_write_bytecode", True), patch.object(
+            subprocess, "check_output", side_effect=[" ", ""]
+        ) as probe:
+            with self.assertRaisesRegex(ValueError, "No version output"):
+                runpy.run_path(str(CLI), run_name="__main__")
+            self.assertEqual(probe.call_count, 2)
+            self.assertFalse((self.root / ".cw3d").exists())
+
     def test_plan_and_budget(self):
         # --plan only queries the executable's version. No Blender or network required.
         self.job()
