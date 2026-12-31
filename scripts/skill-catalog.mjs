@@ -1,3 +1,4 @@
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, posix, resolve } from "node:path";
 import { canonicalize, parseJsonStrict } from "./canonical-json.mjs";
@@ -95,9 +96,30 @@ export function validateSkillCatalog(catalog, { contracts, lifecycle, index } = 
   const kinds = stringSet(contracts.contractKinds, "contracts.contractKinds");
   assert(kinds.length === 52, "contracts.contractKinds must contain exactly 52 root kinds");
   exactKeys(contracts.routes, ROUTE_NAMES, "contracts.routes");
+  assert(Array.isArray(lifecycle.references), "lifecycle.references must be an array");
+  const registered = new Map();
+  for (const ref of lifecycle.references) {
+    assertObject(ref, "lifecycle reference");
+    assert(!registered.has(ref.path), `Lifecycle contains duplicate paths: ${ref.path}`);
+    registered.set(ref.path, ref);
+  }
+  const dependencies = {};
   const routeOwners = new Map();
   for (const [routeName, route] of Object.entries(contracts.routes)) {
     assertObject(route, `contracts.routes.${routeName}`);
+    const label = `contracts.routes.${routeName}.references`;
+    const paths = stringSet(route.references, label);
+    const routePath = `references/routes/${routeName.replaceAll("_", "-")}.md`;
+    const required = [routePath];
+    if (routeName === "reference_evidence") required.push("references/core/reference-evidence-and-rights.md");
+    sameSet(paths, required, label);
+    for (const path of paths) {
+      const ref = registered.get(path);
+      assert(ref?.lifecycle === (path === routePath ? "routed" : "core") &&
+        stringSet(ref.loadContexts, path).includes(routeName), `${label} has invalid lifecycle binding: ${path}`);
+      if (path === routePath) sameSet(ref.loadContexts, [routeName], label);
+    }
+    dependencies[routeName] = Object.freeze([...paths]);
     const produces = stringSet(route.produces, `contracts.routes.${routeName}.produces`);
     assert(produces.length > 0, `Route ${routeName} must produce at least one root kind`);
     for (const kind of produces) {
@@ -137,6 +159,7 @@ export function validateSkillCatalog(catalog, { contracts, lifecycle, index } = 
   const catalogSnapshot = Object.freeze({ format: FORMAT, skills: Object.freeze(skills), targetKindOwners: Object.freeze({ ...targetKindOwners }) });
   return Object.freeze({
     catalog: catalogSnapshot,
+    dependencies: Object.freeze(dependencies),
     enabledSkills: Object.freeze(SKILL_NAMES.filter((name) => catalog.skills[name].enabled)),
     targetKindOwners: Object.freeze(targetKindOwners),
     actualKindOwners: Object.freeze(actualKindOwners),
@@ -147,7 +170,7 @@ export function validateSkillCatalog(catalog, { contracts, lifecycle, index } = 
 function checkedModel(model) {
   assertObject(model, "Catalog model");
   const verified = validateSkillCatalog(model.catalog, model);
-  for (const key of ["enabledSkills", "targetKindOwners", "actualKindOwners"]) {
+  for (const key of ["enabledSkills", "targetKindOwners", "actualKindOwners", "dependencies"]) {
     assert(canonicalize(model[key]) === canonicalize(verified[key]), `Catalog model ${key} does not match its catalog`);
   }
   return verified;
@@ -237,12 +260,12 @@ function canonicalProfileFiles({ lifecycle, index }) {
     PLUGIN_FILE, "LICENSE", `${CANONICAL_ROOT}/SKILL.md`, `${CANONICAL_ROOT}/agents/openai.yaml`,
     `${CANONICAL_ROOT}/contracts.json`, `${CANONICAL_ROOT}/reference-lifecycle.json`,
     `${CANONICAL_ROOT}/resources/contracts/index.json`,
-    `${CANONICAL_ROOT}/assets/adaptation-example.html`,
+    `${CANONICAL_ROOT}/resources/style-index.json`, `${CANONICAL_ROOT}/resources/story-styles.tsv`, `${CANONICAL_ROOT}/assets/adaptation-example.html`,
     ...PRODUCTION_FILES.map((path) => `${CANONICAL_ROOT}/${path}`),
     ...HELPERS.map((name) => `${CANONICAL_ROOT}/scripts/${name}`),
   ];
   assert(Array.isArray(lifecycle.references), "lifecycle.references must be an array");
-  assert(lifecycle.references.length === 55, "Canonical profile must contain exactly 55 references");
+  assert(lifecycle.references.length === 56, "Canonical profile must contain exactly 56 references");
   for (const [position, entry] of lifecycle.references.entries()) {
     assertObject(entry, `lifecycle.references[${position}]`);
     const path = normalizePath(entry.path, `Lifecycle reference ${position}`);
@@ -317,4 +340,29 @@ export function createSkillExportPlan(sourceRoot, model, canonicalInventory, tar
     sourceFiles: sortedPaths(exports.map((entry) => entry.source), "Export sources", { deduplicate: true }),
     skills, target: { ...target },
   };
+}
+
+// Derive the report from the same validated catalog used by export planning.
+export function describeDependencies(model) {
+  const checked = checkedModel(model);
+  return Object.entries(checked.contracts.routes).map(([route, spec]) => ({
+    route,
+    references: checked.dependencies[route],
+    outputs: spec.produces.map(kind => ({
+      kind,
+      owner: checked.targetKindOwners[kind],
+      implementation: checked.actualKindOwners[kind],
+    })),
+  }));
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const json = async path => parseJsonStrict(await readFile(resolve(root, CANONICAL_ROOT, path), "utf8"));
+  const model = validateSkillCatalog(await loadSkillCatalog(root), {
+    contracts: await json("contracts.json"),
+    lifecycle: await json("reference-lifecycle.json"),
+    index: await json("resources/contracts/index.json"),
+  });
+  console.log(JSON.stringify(describeDependencies(model), null, 2));
 }

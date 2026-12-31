@@ -34,12 +34,13 @@ async function main() {
       endLine: startLine + payload.split("\n").length - (payload.endsWith("\n") ? 2 : 1) }];
   } else {
     const helper = await import(pathToFileURL(resolve(root, "scripts/read-style-card.mjs")).href);
-    const cards = await helper.readStyleCards(args, { skillRoot: root });
+    const scanned = new Set();
+    const cards = await helper.readStyleCards(args, { skillRoot: root, includeFit:false, onRead:path=>scanned.add(path) });
     payload = helper.formatStyleCards(cards);
     sources = cards.map(card => ({ path: card.path, sha256: card.sourceSha256,
       startLine: card.startLine, endLine: card.endLine, id: card.id, revision: card.revision }));
-    // The helper scans both local documents; less stdout is not less disk I/O.
-    for (const path of helper.STYLE_DOCUMENTS) {
+    // Older readers do not report their scans.
+    for (const path of scanned.size ? scanned : helper.STYLE_DOCUMENTS) {
       const raw = await readFile(resolve(root, path));
       sources.push({ path, sha256: hash(raw), fileBytesRead: raw.length, role: "lookup scan; not emitted in full" });
     }

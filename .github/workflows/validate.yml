@@ -29,6 +29,8 @@ jobs:
         run: node scripts/validate-repository.mjs
       - name: 运行校验回归测试
         run: npm test
+      - name: 检查专业技能同步与示范素材
+        run: npm run skills:sync:check && npm run stage:check
       - name: 检查契约索引
         run: node scripts/generate-contract-index.mjs --check
       - name: 核对发布标签与版本
@@ -38,5 +40,7 @@ jobs:
         run: node scripts/build-plugin-bundle.mjs
       - name: 校验构建包
         run: node scripts/validate-repository.mjs --bundle .build/cineweave-director
+      - name: 核对构建版本和读卡结果
+        run: node scripts/check-release-parity.mjs
       - name: 验证安装后的只读工具
         run: node --test tests/bundle-smoke.test.mjs

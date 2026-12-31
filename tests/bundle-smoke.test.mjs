@@ -40,6 +40,12 @@ async function checkInstalledLayout(repository, skillName, standalone) {
       return result;
     };
     const bundleBefore = await snapshot(bundle);
+    const candidates = run("read-style-card", ["--json", "--recommend", "--medium=真人", "都市爱情", "前任", "递伞"]);
+    assert.equal(candidates.status, 0, candidates.stderr);
+    assert.equal(JSON.parse(candidates.stdout)[0].id, "KR01");
+    const exact = run("read-style-card", ["--json", "CG11", "HW01"]);
+    assert.equal(exact.status, 0, exact.stderr);
+    assert.deepEqual(JSON.parse(exact.stdout).map(c => c.id), ["CG11","HW01"]);
     const fixtures = {
       delivery: {
         frameRate: { numerator: 24, denominator: 1 }, totalFrames: 288,

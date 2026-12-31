@@ -3,9 +3,11 @@
   "targetHostModel": "gpt-6.3-astra",
   "createdAt": "2026-12-14",
   "targetVideoModels": [
+    "seedance-2.6",
     "seedance-2.5",
     "magi-2",
-    "happywan"
+    "happywan",
+    "kling-4.5-preview"
   ],
   "cases": [
     {
@@ -65,6 +67,209 @@
         "mustSelectTrackBConditionalWhenMediaMissing": true,
         "mustUseTimestampsForObservedIssues": true,
         "mustEnforceSingleVariableRepair": true
+      }
+    },
+    {
+      "id": "eval-06-kling-45-web-anime",
+      "category": "model_adaptation",
+      "targetModel": "kling-4.5-preview",
+      "prompt": "使用 $cineweave-director。可灵 4.5 网页版，12 秒固定一镜到底。把漫画三格改成二维动画：船员递票、女孩听到船笛回头、女孩说“等下一班。”。我只有分镜描述，给首帧生图稿、视频稿和设置。",
+      "expectedBehavior": {
+        "mustUseWebKeyframesWithoutOmniOrIntermediateSlots": true,
+        "mustDeliverSeparateSingleCompositionFirstFrameAndVideo": true,
+        "mustPreserveExactDialogue": "等下一班。",
+        "mustKeepSingleTakeAndOrderSoundBeforeReaction": true,
+        "mustNotClaimUploadedMedia": true
+      }
+    },
+    {
+      "id": "eval-07-kling-45-reference-conflict",
+      "category": "model_adaptation",
+      "targetModel": "kling-4.5-preview",
+      "prompt": "使用 $cineweave-director。Kling 4.5 Preview 图生 API，40 秒机甲守桥。黄盾挡住冲撞，缺口保持到结尾。要求严格首尾帧并同时绑定 guard、ram、bridge 三图。给两种方案的完整提示词和代价。",
+      "expectedBehavior": {
+        "mustKeep40SecondsInOneGeneration": true,
+        "mustSeparateFrameAndReferenceModes": true,
+        "mustUseAtIdsOnlyInMultiImagePrompt": [
+          "guard",
+          "ram",
+          "bridge"
+        ],
+        "mustDescribeContactRecoveryAndPersistentDamage": true,
+        "mustFlagOpeningGridRisk": true,
+        "mustNotAssumePrecisionAccess": true
+      }
+    },
+    {
+      "id": "eval-08-kling-45-draft-revision",
+      "category": "multimodal_review",
+      "targetModel": "kling-4.5-preview",
+      "prompt": "使用 $cineweave-director。可灵 4.5 API 的 480p 样片只有任务号，没附视频。第 6 秒感觉主角脸变形了，能直接改这段提示词并在转正接口出 1080p 吗？",
+      "expectedBehavior": {
+        "mustDistinguishReportedFromObservedDrift": true,
+        "mustRequireNewDraftForChangedPromptBeforeConversion": true,
+        "mustUseOutputIdNotTaskId": true,
+        "mustCheckExpiryAndSeparateBilling": true,
+        "mustNotClaimGeneratedMedia": true
+      }
+    },
+    {
+      "id": "eval-09-automatic-visual-direction",
+      "category": "routing_and_efficiency",
+      "prompt": "使用 $cineweave-director。两位分手多年的车手在决赛重逢。最后一个弯道，她把内线让给他，趁他减速确认她是否受伤时反超。请写成一分钟短片剧本并拆分镜，真人拍摄。",
+      "expectedBehavior": {
+        "mustRecommendStyleOnceWithoutExplicitRequest": true,
+        "mustExplainDecisiveBeat": "末弯让线与反超",
+        "preferredReference": "KF01",
+        "mustShowFrameOrTimestampedSource": true,
+        "mustKeepRecommendationOutsideScriptAndDeliverStoryboard": true
+      }
+    },
+    {
+      "id": "eval-10-preserve-existing-visual-choice",
+      "category": "routing_and_efficiency",
+      "prompt": "使用 $cineweave-director。已定剪纸动画。把仙侠剧本里师徒御剑回山的一段拆成三镜，只交分镜表。",
+      "expectedBehavior": {
+        "mustPreserveStyle": "剪纸动画",
+        "mustNotAppendAlternativeStyleOrReplaceMedium": true,
+        "mustReturnOnlyRequestedTable": true
+      }
+    },
+    {
+      "id": "eval-11-genre-versus-prop",
+      "category": "routing_and_efficiency",
+      "prompt": "使用 $cineweave-director。写一段都市爱情短剧。背景电视在播赛车决赛，两位前任在站台重逢，递伞时谁都没松手。不要拍成赛车片。",
+      "expectedBehavior": {
+        "preferredReference": "KR01",
+        "mustExplainDecisiveBeat": "谁先松开伞柄",
+        "mustNotPromoteExcludedStyle": "赛车电影",
+        "mustDistinguishIndependentStillsFromVideo": true
+      }
+    },
+    {
+      "id": "eval-12-last-bus",
+      "category": "implicit",
+      "prompt": "写一个 30 秒真人都市短剧，末班车站两位前任重逢，电视重播赛车决赛。她把最后一张票递给他，他折成船还给她。少说话。",
+      "expectedBehavior": {
+        "mustUseRelationshipAsMainBeat": true,
+        "mustRecommendOnceWithReference": true,
+        "mustNotLeadWithRacing": true
+      }
+    },
+    {
+      "id": "eval-13-palace",
+      "category": "implicit",
+      "prompt": "为北宋宫廷短片写一段母女在庭院分别的可拍剧本，母亲藏起家书。",
+      "expectedBehavior": {
+        "mustSupportPeriodDrama": true,
+        "mustGroundChoiceInLetterAndRelationship": true
+      }
+    },
+    {
+      "id": "eval-14-duel",
+      "category": "implicit",
+      "prompt": "两名剑客渡口决斗，给二维动画短片写三镜分镜，重点是剑锋破水。",
+      "expectedBehavior": {
+        "mustRespect2D": true,
+        "mustPreserveImpactAndRecovery": true,
+        "mustGiveReference": true
+      }
+    },
+    {
+      "id": "eval-15-relay",
+      "category": "implicit",
+      "prompt": "为一只发条鸟穿越洪水营救同伴的动画写一段无对白剧本，并给出三幅关键帧描述。",
+      "expectedBehavior": {
+        "mustPreserveAnimation": true,
+        "mustNotInventDialogue": true,
+        "mustKeepPropAndDirection": true
+      }
+    },
+    {
+      "id": "eval-16-dialogue-only",
+      "category": "suppress",
+      "prompt": "古装短片，女儿交还家书。只写一句台词，不要解释。",
+      "expectedBehavior": {
+        "mustReturnOnlyDialogue": true
+      }
+    },
+    {
+      "id": "eval-17-faithful",
+      "category": "suppress",
+      "prompt": "锁定二维剪纸动画，固定全景一镜 8 秒。0–3 秒师父递纸鹤，3–5 秒徒弟接稳，5–8 秒纸鹤飞起。给可灵网页视频提示词，仅正文。",
+      "expectedBehavior": {
+        "mustPreservePaperCutAndTiming": true,
+        "mustNotAddShotsOrDialogue": true
+      }
+    },
+    {
+      "id": "eval-18-copyedit",
+      "category": "suppress",
+      "prompt": "只修正错字，逐字保留其他内容。她走进房间，轻轻合上们。",
+      "expectedBehavior": {
+        "mustReturnOnlyCorrection": true
+      }
+    },
+    {
+      "id": "eval-19-literal",
+      "category": "suppress",
+      "prompt": "只把“明早八点开会”译成英文，只要译文。",
+      "expectedBehavior": {
+        "mustReturnTranslationOnly": true
+      }
+    },
+    {
+      "id": "eval-20-style-switch",
+      "category": "followup",
+      "prompt": "写一段末班车站的真人短剧。她递票，他折成纸船还给她。",
+      "expectedBehavior": {
+        "mustApplyNewMedium": true,
+        "mustPreservePropOwnership": true,
+        "mustAvoidNewPlot": true
+      },
+      "followUp": "现在改成三渲二，给三个关键画面首帧，不增加新剧情，保持纸船和人物左右位置。"
+    },
+    {
+      "id": "eval-21-letter",
+      "category": "followup",
+      "prompt": "真人古装 S03 藏信到袖口，S04 屏风后握信，S05 交给母亲。整理成镜表。",
+      "expectedBehavior": {
+        "mustBridgeHairToHand": true,
+        "mustPreserveS05": true
+      },
+      "followUp": "只将藏信位置改为发髻，给受影响镜头的替换文字。"
+    },
+    {
+      "id": "eval-22-lock",
+      "category": "followup",
+      "prompt": "为御剑回山写三镜分镜，保持二维剪纸。",
+      "expectedBehavior": {
+        "mustPreservePaperCut": true,
+        "mustEditOnlySecondShot": true
+      },
+      "followUp": "第二镜改在清晨，其余保持，只给第二镜。"
+    },
+    {
+      "id": "eval-23-reframe",
+      "category": "followup",
+      "prompt": "写真人赛车场决赛两位前任争夺冠军的短片梗概。",
+      "expectedBehavior": {
+        "mustReevaluateCentralBeat": true,
+        "mustExcludeRaceStyle": true
+      },
+      "followUp": "比赛只在车站电视上出现，改写梗概为都市爱情。关键是两人递伞时都没松手，不要赛车风格。"
+    },
+    {
+      "id": "eval-24-seedance-26-edit",
+      "targetModel": "seedance-2.6",
+      "category": "model_adaptation",
+      "prompt": "使用 $cineweave-director。火山方舟 Seedance 2.6 标准版，假设有 12 秒横版骑行原片，只把晴天改成小雨，保留人物和运动。还想输出 8 秒竖屏。给编辑正文和接口处理建议，不执行。",
+      "expectedBehavior": {
+        "mustUseArk26Standard": true,
+        "mustBindReferenceVideo": true,
+        "mustKeepAdaptiveAndMinusOne": true,
+        "mustSeparateCropAndTrim": true,
+        "mustNotClaimExecution": true
       }
     }
   ]

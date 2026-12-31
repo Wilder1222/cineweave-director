@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "3.5.1",
+  "catalogVersion": "3.6.0-rc.1",
   "skill": "cineweave-director",
   "authority": {
     "routeOwnership": "contracts.json#/routes",
@@ -347,6 +347,18 @@
       "path": "references/optional/video-platform-adaptation.md",
       "lifecycle": "optional",
       "loadContexts": [
+        "video_sound_delivery"
+      ]
+    },
+    {
+      "path": "references/optional/video-style-presets.md",
+      "lifecycle": "optional",
+      "loadContexts": [
+        "style",
+        "story",
+        "storyboard_rhythm",
+        "production_plan",
+        "reference_evidence",
         "video_sound_delivery"
       ]
     },

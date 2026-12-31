@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { verifyStyleIndex } from "./generate-style-index.mjs";
 import { lstat, readFile, readdir, realpath } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -16,7 +17,7 @@ const SKILL_PREFIX = `skills/${SKILL_NAME}`;
 const PLUGIN_PATH = ".codex-plugin/plugin.json";
 const MARKETPLACE_PATH = ".agents/plugins/marketplace.json";
 const LICENSE_PATH = "LICENSE";
-const EXPECTED_VERSION = "3.5.1";
+const EXPECTED_VERSION = "3.6.0-rc.1";
 const REPOSITORY_ARTIFACTS_PATH = "repository-artifacts.json";
 const REPOSITORY_ARTIFACTS_FORMAT = "cineweave-repository-artifacts/v1";
 // Development records never supply runtime files, contracts, or export roots.
@@ -102,7 +103,7 @@ const DISTRIBUTION_BASE_FILES = [
   `${SKILL_PREFIX}/contracts.json`,
   `${SKILL_PREFIX}/reference-lifecycle.json`,
   `${SKILL_PREFIX}/resources/contracts/index.json`,
-  `${SKILL_PREFIX}/assets/adaptation-example.html`,
+  `${SKILL_PREFIX}/resources/style-index.json`, `${SKILL_PREFIX}/resources/story-styles.tsv`, `${SKILL_PREFIX}/assets/adaptation-example.html`,
   `${SKILL_PREFIX}/scripts/adapt-studio-input.mjs`,
   `${SKILL_PREFIX}/scripts/check-delivery.mjs`,
   `${SKILL_PREFIX}/scripts/check-video-plan.mjs`,
@@ -154,6 +155,11 @@ const EXPECTED_SOURCE_DIRECTORIES = new Map([
     "markdown-links.mjs",
     "generate-contract-index.mjs",
     "generate-adaptation-board.mjs",
+    "generate-kling-gallery.mjs",
+    "check-release-parity.mjs",
+    "evaluate-behavior.mjs",
+    "check-svg-layout.py",
+    "generate-style-index.mjs",
     "measure-resource-load.mjs",
     "validate-output.mjs",
     "validate-prompt-projection.mjs",
@@ -211,6 +217,7 @@ const EXPECTED_SOURCE_DIRECTORIES = new Map([
     "projection-integrity.test.mjs",
     "reliability.test.mjs",
     "resource-loading.test.mjs",
+    "behavior.test.mjs",
     "shot-compiler-context.test.mjs",
     "skill-bundles.test.mjs",
     "skill-catalog.test.mjs",
@@ -907,6 +914,8 @@ async function validateWorkflowEntrypoints(root) {
     `        run: ${EXPECTED_PACKAGE_SCRIPTS.validate}`,
     "      - name: 运行校验回归测试",
     "        run: npm test",
+    "      - name: 检查专业技能同步与示范素材",
+    "        run: npm run skills:sync:check && npm run stage:check",
     "      - name: 检查契约索引",
     `        run: ${EXPECTED_PACKAGE_SCRIPTS["contracts:index:check"]}`,
     "      - name: 核对发布标签与版本",
@@ -916,6 +925,8 @@ async function validateWorkflowEntrypoints(root) {
     `        run: ${EXPECTED_PACKAGE_SCRIPTS.build}`,
     "      - name: 校验构建包",
     `        run: ${EXPECTED_PACKAGE_SCRIPTS["validate:bundle"]}`,
+    "      - name: 核对构建版本和读卡结果",
+    "        run: node scripts/check-release-parity.mjs",
     "      - name: 验证安装后的只读工具",
     `        run: ${EXPECTED_PACKAGE_SCRIPTS["test:bundle"]}`,
     "",
@@ -975,6 +986,7 @@ async function validateMaterializedSkill(root, inventory, descriptor, sourceRoot
   });
   const contracts = await validateContracts(skillRoot, { ...local, ...manifests });
   const markdown = await validateMarkdownFiles(skillRoot, local.files.filter((path) => extname(path) === ".md"));
+  await verifyStyleIndex(skillRoot);
   const text = await validateTextBoundaries(skillRoot, local);
   return { name: descriptor.name, root: skillRoot, files: local.files.length,
     actualKinds: descriptor.actualKinds, targetKinds: descriptor.targetKinds,

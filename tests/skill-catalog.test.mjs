@@ -31,6 +31,45 @@ const [sourceCatalog, contracts, lifecycle, index] = await Promise.all([
 ]);
 const authority = { contracts, lifecycle, index };
 
+test("Kling 4.5 routes resolve separately from 4.0 and anime examples close their shot and image budgets", async () => {
+  const guide = "video-model-practices-2026-10.md";
+  const source = await readFile(join(ROOT, CORE, "references/optional", guide), "utf8");
+  const section = source.match(/^### Kling 4\.5 Preview\r?\n([\s\S]*?)(?=^### )/m)?.[1];
+  assert.ok(section && /^### Kling 4\.0\r?$/m.test(source));
+  for (const file of [
+    `${CORE}/SKILL.md`, `skill-sources/${PLATFORM}/SKILL.md`,
+    `${CORE}/references/routes/storyboard-rhythm.md`, `${CORE}/references/routes/review-repair.md`,
+    `${CORE}/references/optional/video-platform-adaptation.md`,
+  ]) {
+    assert.ok((await readFile(join(ROOT, file), "utf8")).includes(guide + "#kling-45-preview"), file);
+  }
+  const examples = section.split(/^#### /m).filter(part => part.startsWith("条件稿 "));
+  const modes = new Set();
+  for (const example of examples) {
+    const [, mode, seconds] = example.match(/^条件稿 .*?｜(.+?)，(\d+) 秒/) ?? [];
+    assert.ok(Number(seconds) >= 3 && Number(seconds) <= 45, example.split("\n")[0]);
+    modes.add(mode);
+    const body = example.match(/\*\*视频复制稿\*\*\s+```text\s+([\s\S]*?)```/)?.[1];
+    assert.ok(body?.startsWith(seconds + " 秒"), mode);
+    let cursor = 0;
+    for (const [, start, end] of body.matchAll(/^(\d+)–(\d+) 秒｜/gm)) {
+      assert.equal(Number(start), cursor, mode);
+      assert.ok(Number(end) > cursor, mode);
+      cursor = Number(end);
+    }
+    assert.equal(cursor, Number(seconds), mode);
+    const ids = [...example.matchAll(/^\| \d+ \| `([\w-]+)` \|/gm)].map(match => match[1]);
+    assert.equal(ids.length, new Set(ids).size);
+    if (mode === "API 多图") {
+      assert.ok(ids.length >= 1 && ids.length <= 9);
+      assert.ok(example.includes(`duration=${seconds}`));
+    }
+    if (mode === "网页首帧") assert.equal(ids.length, 0);
+    assert.deepEqual(new Set([...body.matchAll(/@([\w-]+)/g)].map(match => match[1])), new Set(ids));
+  }
+  assert.ok(modes.has("网页首帧") && modes.has("API 多图"));
+});
+
 test("film reference library exposes exactly twelve live directions separately from animation and method cards", async () => {
   const optional = join(ROOT, CORE, "references/optional");
   const [entry, live, animation, skill, style, reference] = await Promise.all([
@@ -87,7 +126,7 @@ function profileFiles(documents = authority) {
   return sort([
     ".codex-plugin/plugin.json", "LICENSE", `${CORE}/SKILL.md`, `${CORE}/agents/openai.yaml`,
     `${CORE}/contracts.json`, `${CORE}/reference-lifecycle.json`, `${CORE}/resources/contracts/index.json`,
-    `${CORE}/assets/adaptation-example.html`,
+    `${CORE}/resources/style-index.json`, `${CORE}/resources/story-styles.tsv`, `${CORE}/assets/adaptation-example.html`,
     ...PRODUCTION_FILES.map((path) => `${CORE}/${path}`),
     ...HELPERS.map((name) => `${CORE}/scripts/${name}`),
     ...documents.lifecycle.references.map((entry) => `${CORE}/${entry.path}`),
@@ -257,10 +296,10 @@ test("temporary catalogs load exact identities and reject filesystem-controlled 
   await assert.rejects(() => loadSkillCatalog(source), /fields mismatch/);
 });
 
-test("P1 plugin contains the registered 213 files; director leaf contains 212 files", () => {
+test("P1 plugin contains the registered 216 files; director leaf contains 215 files", () => {
   const value = fixture();
   const plugin = plan(value);
-  assert.equal(plugin.files.length, 213);
+  assert.equal(plugin.files.length, 216);
   assert.ok(plugin.files.includes(`${CORE}/production/cineweave-3d/scripts/cw.py`));
   assert.ok(plugin.files.includes(`${CORE}/production/cineweave-3d/scripts/proof.py`));
   assert.ok(plugin.files.includes(`${CORE}/production/cineweave-3d/scripts/production.py`));
@@ -268,12 +307,12 @@ test("P1 plugin contains the registered 213 files; director leaf contains 212 fi
   assert.ok(plugin.files.includes(`${CORE}/production/cineweave-3d/scripts/screening.py`));
   assert.ok(plugin.files.includes(`${CORE}/production/cineweave-houdini/guide.md`));
   assert.equal(plugin.files.filter((f) => f.endsWith("/SKILL.md")).length, 1);
-  assert.equal(plugin.sourceFiles.length, 213);
+  assert.equal(plugin.sourceFiles.length, 216);
   assert.deepEqual(plugin.files, value.files);
   assert.deepEqual(plugin.exports.map((entry) => entry.source), value.files);
   assert.ok(plugin.exports.every((entry) => entry.source === entry.destination));
   assert.deepEqual(plugin.skills.map((skill) => skill.name), [DIRECTOR]);
-  assert.equal(plugin.skills[0].files.length, 211);
+  assert.equal(plugin.skills[0].files.length, 214);
   assert.equal(plugin.skills[0].root, CORE);
   assert.equal(plugin.skills[0].sourceRoot, CORE);
   assert.equal(plugin.skills[0].destinationRoot, CORE);
@@ -281,8 +320,8 @@ test("P1 plugin contains the registered 213 files; director leaf contains 212 fi
   assert.equal(plugin.skills[0].targetKinds.length, 43);
 
   const leaf = plan(value, { type: "skill", name: DIRECTOR });
-  assert.equal(leaf.files.length, 212);
-  assert.equal(leaf.sourceFiles.length, 212);
+  assert.equal(leaf.files.length, 215);
+  assert.equal(leaf.sourceFiles.length, 215);
   assert.equal(leaf.skills[0].root, ".");
   assert.equal(leaf.skills[0].destinationRoot, ".");
   assert.ok(leaf.files.includes("SKILL.md") && leaf.files.includes("LICENSE"));
@@ -291,18 +330,18 @@ test("P1 plugin contains the registered 213 files; director leaf contains 212 fi
   assert.deepEqual(leaf.skills[0].files, sort(value.files.filter((path) => path.startsWith(`${CORE}/`)).map((path) => path.slice(CORE.length + 1))));
 });
 
-test("enabled specialists reuse all 177 core files and replace only their two authoring surfaces", async (t) => {
+test("enabled specialists reuse all 180 core files and replace only their two authoring surfaces", async (t) => {
   for (let stage = 2; stage <= 4; stage += 1) {
     await t.test(`stage ${stage}`, () => {
       const value = fixture(stage);
       const exported = plan(value);
-      assert.equal(exported.files.length, 36 + 177 * stage);
-      assert.equal(exported.sourceFiles.length, 213 + 2 * (stage - 1));
+      assert.equal(exported.files.length, 36 + 180 * stage);
+      assert.equal(exported.sourceFiles.length, 216 + 2 * (stage - 1));
       assert.equal(exported.exports.length, exported.files.length, "one source may have several destinations");
       assert.deepEqual(exported.skills.map((skill) => skill.name), NAMES.slice(0, stage));
       for (const skill of exported.skills) {
-        assert.equal(skill.files.length, skill.name === DIRECTOR ? 211 : 177);
-        assert.equal(skill.exports.length, skill.name === DIRECTOR ? 211 : 177);
+        assert.equal(skill.files.length, skill.name === DIRECTOR ? 214 : 180);
+        assert.equal(skill.exports.length, skill.name === DIRECTOR ? 214 : 180);
         assert.equal(skill.sourceRoot, skill.name === DIRECTOR ? CORE : `skill-sources/${skill.name}`);
         for (const key of ["contracts", "lifecycle", "index"]) assert.equal(skill[key], value[key]);
         assert.deepEqual(skill.actualKinds, contracts.contractKinds.filter((kind) => {
@@ -316,7 +355,7 @@ test("enabled specialists reuse all 177 core files and replace only their two au
           assert.equal(entry.source, `${ownEntry ? skill.sourceRoot : CORE}/${local}`);
         }
         const leaf = plan(value, { type: "skill", name: skill.name });
-        assert.equal(leaf.files.length, skill.name === DIRECTOR ? 212 : 178);
+        assert.equal(leaf.files.length, skill.name === DIRECTOR ? 215 : 181);
         assert.deepEqual(leaf.exports, sort([...skill.exports.map((entry) => entry.destination.slice(skill.destinationRoot.length + 1)), "LICENSE"]).map((destination) => ({
           source: destination === "LICENSE" ? "LICENSE" : skill.exports.find((entry) => entry.destination === `${skill.destinationRoot}/${destination}`).source,
           destination,
@@ -333,7 +372,7 @@ test("export plan does not discover or create authoring roots from disk", async 
   await writeFile(join(source, "skills", "cineweave-extra", "rogue.md"), "must not export", "utf8");
   const model = validateSkillCatalog(await loadSkillCatalog(source), value);
   const exported = createSkillExportPlan(source, model, value);
-  assert.equal(exported.files.length, 390);
+  assert.equal(exported.files.length, 396);
   assert.ok(exported.sourceFiles.includes(`skill-sources/${PLATFORM}/SKILL.md`));
   assert.ok(!exported.files.some((path) => path.includes("cineweave-extra")));
   assert.deepEqual(sort(await readdir(source)), ["skill-catalog.json", "skills"]);
@@ -382,8 +421,8 @@ test("unreviewed, missing, duplicate, and colliding canonical inventory paths fa
 
 test("manifest paths and resource counts cannot silently expand or shrink the shared profile", async (t) => {
   const cases = [
-    ["missing reference", (value) => { value.lifecycle.references.pop(); }, /exactly 55 references/],
-    ["extra reference", (value) => { value.lifecycle.references.push({ path: "references/extra.md" }); }, /exactly 55 references/],
+    ["missing reference", (value) => { value.lifecycle.references.pop(); }, /exactly 56 references/],
+    ["extra reference", (value) => { value.lifecycle.references.push({ path: "references/extra.md" }); }, /exactly 56 references/],
     ["missing support schema", (value) => { value.index.supportSchemas.pop(); }, /exactly 4 support schemas/],
     ["duplicate reference", (value) => { value.lifecycle.references[0].path = value.lifecycle.references[1].path; }, /contains duplicate paths/],
     ["duplicate schema", (value) => { value.index.contracts[0].schema = value.index.contracts[1].schema; }, /contains duplicate paths/],
@@ -488,3 +527,18 @@ test("repository record manifest loading rejects duplicate JSON keys before tree
   await writeFile(join(source, "repository-artifacts.json"), '{"format":"cineweave-repository-artifacts/v1","directories":{},"directories":{}}');
   await assert.rejects(validateRepositoryArtifactTrees(source), /Duplicate object key/u);
 });
+
+const routeNames = Object.keys(contracts.routes);
+for (const [i, route] of routeNames.entries()) {
+  test(`route dependency boundary: ${route}`, () => {
+    const model = validateSkillCatalog(sourceCatalog, authority);
+    const [guide] = model.dependencies[route].filter(path => path.startsWith("references/routes/"));
+    assert.deepEqual(lifecycle.references.find(r => r.path === guide).loadContexts, [route]);
+    const bad = clone(authority);
+    bad.contracts.routes[route].references = contracts.routes[routeNames[(i+1)%routeNames.length]].references;
+    assert.throws(() => validateSkillCatalog(sourceCatalog, bad), new RegExp(route + "[.]references"));
+    const misrouted = clone(authority);
+    misrouted.lifecycle.references.find(r => r.path === guide).loadContexts = ["multi_route"];
+    assert.throws(() => validateSkillCatalog(sourceCatalog, misrouted), /invalid lifecycle binding/);
+  });
+}

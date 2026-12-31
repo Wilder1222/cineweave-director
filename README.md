@@ -59,7 +59,31 @@
 | 参考与修复 | 参考职责分工、可见问题、保留项、最小修改及复查点 |
 
 
+## 3.6 候选版的使用与验证
+
+只要一段复制稿、改一句台词或做忠实转换时走快速路径。剧本和分镜按当前阶段交付，完整生产包才展开场次 G0–G7。审查只改用户授权的范围。多轮改稿记录锁定项、暂定项和持物变化，状态重新一致后停止向后修改。
+
+在仓库根目录运行 `node skills/cineweave-director/scripts/read-style-card.mjs --recommend --brief --explain --medium=三渲二 修仙 御剑 云海` 查看组合。保留 HW01 的三渲二画法，只借 WN01 的空间构图。用 `--style=民俗剪纸` 等锁定已有画法，使用 `--exclude=卡号` 排除具体案例。去掉 `--brief` 可看提示词和出处，JSON 模式将 `--json` 放在 `--recommend` 前。读单卡仅需编号。
+
+更新作者源 Markdown 后执行 `node scripts/generate-style-index.mjs` 与 `npm run skills:sync`。衍生的 `resources/style-index.json` 不手改，`npm run validate` 会全量复算。精确编号查卡不依赖其余库的检索目录。构建后执行 `node scripts/check-release-parity.mjs` 对照源码和包，用 `--installed=<实际插件根目录>` 再核对已安装文件。候选标签尚未发布。正式发布核验加 `--release`，需要匹配的安装目录、干净工作树与本地 HEAD 对应标签；该命令不会发布或切换插件。
+
+### 路由依赖与职责
+
+运行 `node scripts/skill-catalog.mjs` 可查看每条路由必读的文档、输出契约、目标负责人和实际承担该契约的 Skill。路由专属文档应只登记本路由。跨路由按需参考由生命周期清单管理，参考证据路由还需保留权利核验文档。
+
+### 行为与画面复核
+
+1. `node scripts/evaluate-behavior.mjs --plan` 输出盲测任务和题集摘要。显式任务按原文调用，自然任务在目标宿主新会话中原样提交，不附带期望行为。同一任务的追问保留会话，其他任务隔离。不得把指定读取 Skill 的试跑计作隐式触发。涉及附件时记录实际提供的材料，缺失时采用条件稿评分。
+2. 将受信宿主单独采集的记录保存为 captures.json 数组，每条含 `id、sessionId、host、model、version、buildDigest、forced、turns`。每题独立会话。版本和摘要从实际分发目录核算，对照计划值。每轮保存原始 `input、output`，实际可观察加载时标记 `observed=true`，`loaded` 只列本插件实际读取的文件，每项含插件相对路径 `path` 和实际文件 `sha256`。路径统一使用正斜杠，不可把任意路径裁成相同后缀。无轨迹时保持待核。普通纠错与翻译应静默，单句对白与忠实适配允许调用，未点名的导演创作须自然触发。
+3. reviews.json 含 `fingerprint` 和 `runs`。每条保留对应采集字段，追加唯一 `runId`、`reviewer` 和 `review`。按题集各项要求填写布尔 `pass`、复核依据 `evidence`、末轮原文摘录 `quote`。运行 `node scripts/evaluate-behavior.mjs --score reviews.json captures.json`，同宿主模型和构建每题至少三次。脚本检查记录一致性，不能证明自填文件真实或取代人工复核。原始日志脱敏后本地保管，禁止提交私有材料。保留 2.5 回归题，另测方舟 Seedance 2.6 编辑。会话和运行编号仅用英文、数字、点、冒号、下划线或连字符，首字符为字母或数字。摘录与依据须至少两个有效字符。跨模型报告只看同宿主结果 `passedOnHost`，原题集 `complete` 还要求匹配目标模型。
+4. `npm run stage:check` 验证示范清单。安装 Python Playwright 及本地 Chrome 的环境再运行 `python -X utf8 scripts/check-svg-layout.py`，可传入其他受信的本地 SVG 板目录。检查原字体及备用字体的文本外框，不验证成片质量。
+
 ## 按需使用的指南
+
+- **剧本自动选风格**　直接给导演剧本或梗概即可。首次创作按[题材、人物关系与关键场面](skills/cineweave-director/references/routes/style.md#从剧本自动推荐视觉风格)给出主推、实际剧情依据与参考画面，再沿用到资产和分镜。指定画风优先，仅正文或局部修订不追加建议。手动复核候选可执行 `node skills/cineweave-director/scripts/read-style-card.mjs --recommend --medium=真人 赛车 决赛 弯道 前任 重逢`。检索只传正向剧情线索，可用 `--exclude=赛车电影` 排除风格。最终选择由导演结合全剧判断。
+- [视频视觉风格库](skills/cineweave-director/references/optional/video-style-presets.md)按视觉风格检索，覆盖 48 组视频原帧与 1 组韩剧剧照。执行 `node skills/cineweave-director/scripts/read-style-card.mjs 三渲二 国风水墨 偶像韩剧 中式古装 中式仙侠` 查看跨模型实例。按编号、原名称或别名可读取单卡。每张卡分别提供风格、首帧及视频提示词。本地素材齐备时，执行 `node scripts/generate-kling-gallery.mjs --all` 重建 `.build/video-style-library/index.html`。原帧按 `frames/SD01-A.png` 等命名，KL 组从原画册读取，独立剧照按 `frames/KR01-A.jpg` 等命名。插件分发文字与来源索引。
+
+- [Kling 4.5 动漫风格库](skills/cineweave-director/references/optional/animation-reference-directions.md#kling-45-动漫风格库)含 8 张 KL 卡、24 个公开展示片取帧点与独立的首帧、视频提示词。用 `node skills/cineweave-director/scripts/read-style-card.mjs 剪影动画` 按名称选卡。已有本地原帧时用 `node scripts/generate-kling-gallery.mjs` 重建离线画册 `.build/kling-style-library/index.html`。原尺寸 PNG 存于同目录的 `frames/KL01-A.png` 至 `frames/KL08-C.png`，仅供本地研究，插件只分发卡片与来源定位。
 
 - [场次级导演生产关卡](skills/cineweave-director/references/optional/scene-directing-pipeline.md)：八阶段从戏剧任务、场景地理、Blocking、覆盖、声音剪辑到小样和修复；完整短片／正式连续镜头才加载，不影响普通单图。
 - [《玄奘》双段重要实践案例](skills/cineweave-director/references/optional/xuanzang-director-case-study.md)：约 11:47＋10:59 两段课程的可采纳导演方法、反例与 CineWeave 迁移，明确作者口播与案例推论边界。
@@ -76,10 +100,10 @@
 
 ## 安装与使用
 
-CineWeave Director 3.5.1 使用统一入口 `$cineweave-director`。按版本标签安装，三维工具已随包提供。
+本地候选版为 3.6.0-rc.1，尚未发布。下列安装命令仍指向已发布的 3.5.0，旧版不含题材推荐。两版使用统一入口 `$cineweave-director`。按版本标签安装，三维工具已随包提供。
 
 ```bash
-codex plugin marketplace add Wilder1222/cineweave-director --ref v3.5.1
+codex plugin marketplace add Wilder1222/cineweave-director --ref v3.5.0
 codex plugin add cineweave-director@cineweave-director
 ```
 

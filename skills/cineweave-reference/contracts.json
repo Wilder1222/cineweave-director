@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "3.5.1",
+  "schemaVersion": "3.6.0-rc.1",
   "skill": "cineweave-director",
-  "version": "3.5.1",
+  "version": "3.6.0-rc.1",
   "contractIndex": "resources/contracts/index.json",
   "routes": {
     "brief_world": {

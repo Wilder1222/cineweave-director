@@ -91,3 +91,13 @@ CineWeave 导演是总入口与导演核心；内部路由保持领域权威，�
 本 Skill 编写和评审创作产物，不调用供应商、不运行适配器、不安装模型、不写入生成媒体、不批准素材权利，也不宣称计划结果已经存在。`PromptProjectionPlan`、`RenderPlan`、能力匹配、画布装配、剪辑和调色产物都只是供外部工作流使用的计划。
 
 平台适配方案必须绑定精确的提示词母稿和能力证据，列出模型／界面默认值及兼容性未知项，并止于人工交接。宣称执行已核验时，必须有实际返回的准确元数据和文件。即使元数据缺失，也可以对可访问媒体开展限定范围的视觉或听觉评审，但缺失内容必须标为未知。
+
+## 制作与交接
+
+仅明确要求完整制作、全套镜头生产包或正式场次时走 G0–G7。上游调整后刷新受影响的交付物。普通文本任务止于请求阶段。
+
+- 完整制作按需查[短片](../optional/short-film-creation.md)、[场次](../optional/scene-directing-pipeline.md)、[高约束场次](../optional/scene-directing-pipeline.md#高约束场次从导演母稿到逐镜验收)和[阶段产物](../optional/stage-deliverables.md)。交真实正文和可打开图卡，G1 六卡不得只列文件名。综合评审或正式定稿按[六视角评审](../optional/ensemble-direction-and-review.md)逐镜覆盖。
+- 视觉开发时用 `scripts/read-style-card.mjs` 按[名称或编号](../routes/style.md#按风格名称调用与独立组合)查 68 张色彩与人物卡及 [50 张视频视觉卡](../optional/video-style-presets.md)。按需查[影视](../optional/film-television-reference-library.md)、[镜头](../optional/cinematic-patterns.md#镜头语言与叙事作用词典)、[导演风格](../optional/master-style-presets.md)。
+- 分镜板核实[整板与首帧](../optional/video-platform-adaptation.md#首帧与多格整板交接细则)。节点稿用[中文标签](../optional/tagged-video-nodes.md)。平台适配传母稿、硬锁、入口证据，按[平台适配](../optional/video-platform-adaptation.md)或 [MJ 投射](../optional/midjourney-projection.md)交复制稿、控件与待核项。
+- 参考分析传素材、用途与硬锁，明确观察、迁移、排除、绑定与权利。审查传原稿或媒体、来源与修改授权，按证据做单变量修订与复查。三维资产、预演、缓存与返修按任务核对[试镜与复验](../optional/rendering-quality-workflows.md#三维试镜与复验)，沿用镜号和版本。
+- [多集与回流](../optional/project-workflow.md)按项目跟踪。收到 `cineweave.director-input/v1` 时依[Studio 输入](../optional/scene-directing-pipeline.md#studio-制作交接的结构化入口)只读适配与校验。[连续性](visual-bible-and-continuity.md)、[版本冲突](artifact-control-and-precedence.md)、[变更传播](../optional/drafts-and-change-impact.md)按[生命周期](../../reference-lifecycle.json)加载。

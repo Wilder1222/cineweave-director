@@ -762,3 +762,21 @@ test("ShotCompilerPlan keeps displayed controls and planned handoffs on the same
   };
   assert.equal((await validatePayload(schemaPath, aliasPlan)).valid, true);
 });
+
+const rootExamples = JSON.parse(await readFile(join(contractRoot, "index.json"), "utf8")).contracts;
+assert.equal(new Set(rootExamples.map(entry => entry.kind)).size, 52);
+for (const entry of rootExamples) {
+  test(`root example and required field rejection: ${entry.kind}`, async () => {
+    const schemaPath = join(contractRoot, entry.schema);
+    const payload = JSON.parse(await readFile(join(contractRoot, entry.example), "utf8"));
+    const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+    const good = await validatePayload(schemaPath, payload);
+    assert.ok(good.valid, good.errors.join("\n"));
+    const field = schema.required.find(name => !["kind", "contractVersion"].includes(name));
+    assert.ok(field && Object.hasOwn(payload, field));
+    delete payload[field];
+    const bad = await validatePayload(schemaPath, payload);
+    assert.equal(bad.valid, false);
+    assert.ok(bad.errors.some(error => error.includes(field)), bad.errors.join("\n"));
+  });
+}
