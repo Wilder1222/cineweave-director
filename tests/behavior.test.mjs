@@ -12,7 +12,8 @@ import {createStyleIndex,explainStyles,readStyleCards,readStyleInventory,STYLE_D
 
 const root = fileURLToPath(new URL("../skills/cineweave-director/",import.meta.url));
 test("behavior plan keeps prompts blind, covers implicit, suppression and multi-turn tasks",()=>{
-  assert.equal(new Set(suite.cases.map(c=>c.id)).size,24);
+  assert.equal(new Set(suite.cases.map(c=>c.id)).size,29);
+  assert.equal(suite.cases.length,29);
   for(const category of ["implicit","suppress","followup"]){
     const tasks=suite.cases.filter(c=>c.category===category);
     assert.equal(tasks.length,4);
@@ -23,6 +24,57 @@ test("behavior plan keeps prompts blind, covers implicit, suppression and multi-
   }
   assert.ok(plan().cases.every(c=>Object.keys(c).join()==="id,turns"));
   assert.equal(score({fingerprint,runs:[]}).complete,false);
+});
+test("blind plans retain one follow-up or a conversation with a review anchored to every turn",()=>{
+  const planned=new Map(plan().cases.map(item=>[item.id,item.turns]));
+  const legacy=suite.cases.find(item=>item.id==="eval-21-letter");
+  assert.deepEqual(planned.get(legacy.id),[legacy.prompt,legacy.followUp]);
+  const tasks=suite.cases.filter(item=>item.category==="co_creation");
+  assert.equal(tasks.length,5);
+  for (const task of tasks) {
+    const inputs=planned.get(task.id);
+    assert.deepEqual(inputs,[task.prompt,...task.followUp]);
+    assert.ok(inputs.length>=3 && inputs.every(line=>typeof line==="string" && line.trim()));
+    assert.ok(Number.isInteger(task.exploreThrough) && task.exploreThrough>=1 && task.exploreThrough<=inputs.length);
+    const rules=Object.values(task.expectedBehavior);
+    assert.ok(rules.every(rule=>rule.check.trim()));
+    assert.deepEqual(new Set(rules.map(rule=>rule.turn)),new Set(inputs.map((_,i)=>i+1)));
+  }
+});
+
+test("conversation replay checks intermediate quotes, corrected input order, and exploration boundaries",()=>{
+  const task=suite.cases.find(item=>item.id==="eval-25-film-explore");
+  const {run}=sample();
+  const evidenceFor=path=>({path,sha256:build.files[path]});
+  const brief=evidenceFor("skills/cineweave-director/references/routes/brief-world.md");
+  const style=evidenceFor("skills/cineweave-director/resources/story-styles.tsv");
+  const production=evidenceFor("skills/cineweave-director/references/optional/short-film-creation.md");
+  const story=evidenceFor("skills/cineweave-director/references/routes/story.md");
+  for (const item of [brief,style,production,story]) assert.ok(item.sha256);
+  // Synthetic replay checks the scorer, never creative merit or actual host activation.
+  run.id=task.id;
+  const first=[...run.turns[0].loaded,brief];
+  run.turns=[task.prompt,...task.followUp].map((input,i)=>({
+    input,output:`第${i+1}轮单元测试文本`,observed:true,loaded:i===0?first:i===3?[story]:[],
+  }));
+  run.review=Object.fromEntries(Object.entries(task.expectedBehavior).map(([key,{turn}])=>
+    [key,{pass:true,evidence:"本轮测试依据",quote:run.turns[turn-1].output}]));
+  const replay=change=>{
+    const trial=structuredClone(run);
+    change?.(trial);
+    const {runId,reviewer,review,...capture}=trial;
+    return score({fingerprint,runs:[trial]},[capture]).rows[0];
+  };
+  assert.equal(replay().status,"pass");
+  assert.equal(replay(r=>r.turns.splice(1,1)).status,"pending");
+  assert.equal(replay(r=>r.turns[1].input=r.turns[2].input).status,"pending");
+  assert.equal(replay(r=>r.review.mixWithoutApproval.quote=r.turns[3].output).status,"pending");
+  assert.equal(replay(r=>r.turns[2].observed=false).status,"pending");
+  assert.equal(replay(r=>r.review.replacePremise.pass=false).status,"fail");
+  assert.equal(replay(r=>r.turns[0].loaded.pop()).status,"fail");
+  for(const file of [style,production]){
+    assert.equal(replay(r=>r.turns[2].loaded.push(file)).status,"fail");
+  }
 });
 function sample(index=11){
   const task=suite.cases[index];
@@ -219,6 +271,7 @@ test("CLI replays a separate capture and rejects edited responses",async t=>{
   const replay=()=>{
     const result=spawnSync(process.execPath,[cli,"--score",reviews,trace],{encoding:"utf8"});
     assert.equal(result.status,1,result.stderr);
+    assert.ok(result.stdout.trim(),result.stderr);
     return JSON.parse(result.stdout);
   };
   await writeFile(reviews,JSON.stringify({fingerprint,runs:[run]}));

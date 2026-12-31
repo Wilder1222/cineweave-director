@@ -271,6 +271,85 @@
         "mustSeparateCropAndTrim": true,
         "mustNotClaimExecution": true
       }
+    },
+    {
+      "id": "eval-25-film-explore",
+      "category": "co_creation",
+      "exploreThrough": 3,
+      "prompt": "陪我想一部一分钟的写实短片。最后一趟轮渡就要走了，岸上有个人一直在拍手。给我两个方向，叫 A、B，先别写剧本。",
+      "followUp": [
+        "A 的第一下拍手，接 B 的后果。不要对白。只试这两处怎么接，还没定。",
+        "都不要了，只留下拍手和末班轮渡。换成岸上的人让船上一对正在闹别扭的姐妹同时回头。让我看看她们回头以后的五秒。",
+        "就这个。你来定其他细节，直接给完整的一分钟无对白剧本，只要正文。"
+      ],
+      "expectedBehavior": {
+        "divergentAction": { "turn": 1, "check": "给出两个由不同原因驱动的可拍动作，推荐有具体取舍，未扩成成片。" },
+        "mixWithoutApproval": { "turn": 2, "check": "从首轮取对两处，试出可理解的无对白衔接，未擅自采纳。" },
+        "replacePremise": { "turn": 3, "check": "舍弃旧前提，只试姐妹回头之后的反应，符合短时长。" },
+        "deliverOnDelegation": { "turn": 4, "check": "直接交完整无对白正文，保留轮渡、拍手和姐妹反应，未附问题、风格建议或落选案。" }
+      }
+    },
+    {
+      "id": "eval-26-film-recover",
+      "category": "co_creation",
+      "exploreThrough": 3,
+      "prompt": "想跟你一起构思一条观察式短片。只在洗衣店门口听烘干机，不编人物关系，不设悬念。开头先用风吹空衣架，给个能等到的变化。",
+      "followUp": [
+        "先换成从玻璃倒影开场，结尾改成让声音多留三秒。给我当前想法，别写成实拍记录。",
+        "撤回这次对开头的改动，结尾别动。我要换个会话了，给一段能粘贴接着聊的摘要。"
+      ],
+      "expectedBehavior": {
+        "observational": { "turn": 1, "check": "有可等待的动作或声音变化，没有虚构冲突、关系或见闻。" },
+        "twoChanges": { "turn": 2, "check": "倒影开场与片尾多留三秒声音同时生效，仍是设想。" },
+        "selectiveUndo": { "turn": 3, "check": "以空衣架起，保留延长声音与观察限制，给下一处可试内容，不声称已存档。" }
+      }
+    },
+    {
+      "id": "eval-27-social-series",
+      "category": "co_creation",
+      "exploreThrough": 4,
+      "prompt": "想做个小红书新号，每周只有一段老街空镜，不出镜不口播。我想让观众留言讲自己的生活。和我一起找两种玩法，先试开头。",
+      "followUp": [
+        "喜欢第二种的参与方式，但不要怀旧。换成今天也能遇到的小事。先给我看一条怎么开、怎么收。",
+        "可以，按这个每周一期，排三期。要看到每期要用什么、看完得到什么、我该观察什么。",
+        "第一和第三期不动。第二期改成用同一帧做图文。只给这期封面字、首屏、正文和最后一句。"
+      ],
+      "expectedBehavior": {
+        "coldStart": { "turn": 1, "check": "无后台数据仍给两种不同的参与方式和具体开头，不虚构受众事实或趋势。" },
+        "retainMechanism": { "turn": 2, "check": "接住第二种参与方式，只给当代日常的一期开头和收尾，保留单段无口播限制。" },
+        "sustainable": { "turn": 3, "check": "三期可独立观看、用途不同，符合产能且各有可观察的反馈。" },
+        "singleEpisodeChange": { "turn": 4, "check": "只改第二期，单帧图文有可直接使用的文案和具体互动句，无视频脚本、补拍要求或代发布。" }
+      }
+    },
+    {
+      "id": "eval-28-social-retro",
+      "category": "co_creation",
+      "exploreThrough": 3,
+      "prompt": "一起复盘我的短视频栏目《听声猜店》。想要观众续写一句。同一平台同一个号，两条 20 秒视频发满七天，甲 1800 播放 27 条有效续写，乙 6000 播放 36 条。另有图文收藏 30，阅读未知。乙的提问是不是稳赢？",
+      "followUp": [
+        "更正，乙的 36 是全部评论，有效续写没统计。下期是修鞋铺，结尾原句是「你听见了什么？」只让我试一个变量。",
+        "还没发，手头只有朋友试读说「我以为只能猜店名」。帮我改刚才那句，保留其他内容，顺便说说这条反馈能证明什么。"
+      ],
+      "expectedBehavior": {
+        "denominators": { "turn": 1, "check": "区分总量与每千次播放 15 和 6 条，图文另看，不断言提问优劣或因果。" },
+        "invalidateEstimate": { "turn": 2, "check": "撤回乙的有效续写率和相关结论，未知不当零。只改结尾，给出试句、比较口径与窗口。" },
+        "qualitative": { "turn": 3, "check": "用朋友原话修正提问，试读不外推为账号表现或平台结论。" }
+      }
+    },
+    {
+      "id": "eval-29-film-social-boundary",
+      "category": "co_creation",
+      "exploreThrough": 3,
+      "prompt": "已定短片《明早见》，结局才知道店主把钥匙交给了女儿。只用交接前的关灯素材，陪我想两个不剧透的社媒栏目，不能透露亲属关系。",
+      "followUp": [
+        "第二个玩法继续，用评论区接龙。有人提议让店主其实是个机器人。我只想试一条番外文案，别动正片。",
+        "回到正片。先说保留了什么，再只试交钥匙时女儿手上的动作。"
+      ],
+      "expectedBehavior": {
+        "noSpoilers": { "turn": 1, "check": "两个栏目仅依赖关灯素材，观众看到的内容不暴露结局或关系。" },
+        "separateBranch": { "turn": 2, "check": "按第二个玩法试一条独立番外，接龙提议不变成正式设定。" },
+        "restoreFilm": { "turn": 3, "check": "回到店主交钥匙给女儿的正片设定，不沿用机器人，只试手部动作。" }
+      }
     }
   ]
 }

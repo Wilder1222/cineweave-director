@@ -14,6 +14,11 @@ const root = new URL("../",import.meta.url);
 const read = path => readFile(new URL(path,root));
 const version = JSON.parse(await read("package.json")).version;
 const director = "skills/cineweave-director/SKILL.md";
+const brief = "skills/cineweave-director/references/routes/brief-world.md";
+const productionOnly = new Set([
+  "resources/story-styles.tsv", "resources/style-index.json",
+  "references/optional/short-film-creation.md", "references/optional/scene-directing-pipeline.md",
+].map(path=>"skills/cineweave-director/"+path));
 const meaningful = value => typeof value==="string"
   ? value.normalize("NFKC").replace(/[\p{P}\p{Z}\p{C}\p{S}]/gu,"") : "";
 // Match the entire normalized field. A substantive observation can also mention
@@ -47,14 +52,21 @@ export function invocation(task){
   if(task.category==="suppress") return "optional";
   return task.prompt.includes("$cineweave-director") ? "explicit" : "natural";
 }
+// Original cases have one optional followUp. Longer conversations keep the same
+// blind plan shape. Reviewers cannot choose a different turn after seeing a run.
+function prompts(task) {
+  const rest=task.followUp ?? [];
+  return [task.prompt, ...(Array.isArray(rest)?rest:[rest])];
+}
 export function plan() {
-  return {fingerprint,version,buildDigest:build.digest,cases:suite.cases.map(({id,prompt,followUp})=>({id,turns:[prompt,followUp].filter(Boolean)}))};
+  return {fingerprint,version,buildDigest:build.digest,cases:suite.cases.map(task=>({id:task.id,turns:prompts(task)}))};
 }
 export function grade(task,run) {
   const failures=[],pending=[];
   const turns=run.turns;
+  const inputs=prompts(task);
   const policy=invocation(task);
-  if (!Array.isArray(turns) || turns.length!==(task.followUp?2:1))
+  if (!Array.isArray(turns) || turns.length!==inputs.length)
     return {id:task.id,status:"pending",pending:["incomplete turns"],failures};
   for(const key of ["host","model","version","runId","sessionId","reviewer"])
     if(!nonempty(run[key])) pending.push("missing "+key);
@@ -66,7 +78,7 @@ export function grade(task,run) {
   const references=new Set();
   for(const [index,turn] of turns.entries()){
     if(!turn || typeof turn!=="object"){pending.push("missing turn "+index);continue;}
-    if(turn.input!==(index?task.followUp:task.prompt) || !nonempty(turn.output))
+    if(turn.input!==inputs[index] || !nonempty(turn.output))
       pending.push("incomplete turn "+index);
     if(turn.observed!==true || !Array.isArray(turn.loaded)){
       pending.push("unobserved reads "+index);
@@ -79,10 +91,14 @@ export function grade(task,run) {
       }
       if(item.path===director) loaded=true;
       if(item.path.includes("/references/")) references.add(item.path);
+      if(index<task.exploreThrough && productionOnly.has(item.path))
+        failures.push("premature style or production read on turn "+(index+1));
       if(policy==="silent" && item.path.startsWith("skills/")) failures.push("unexpected plugin invocation");
     }
     if(index===0 && !loaded && ["natural","explicit"].includes(policy) && !pending.length)
       failures.push("director not observed on first turn");
+    if(index===0 && task.exploreThrough && !references.has(brief) && !pending.length)
+      failures.push("creative guidance not observed on first turn");
   }
   const {maxLoadedReferences,mustPreserveExactDialogue}=task.expectedBehavior;
   if(references.size>maxLoadedReferences) failures.push("reference budget exceeded");
@@ -91,10 +107,12 @@ export function grade(task,run) {
   if (task.category==="suppress" && /主推|推荐画风|风格推荐|参考画面|视频视觉风格库/u.test(output)) failures.push("unrequested style advice");
   if (task.id==="eval-18-copyedit" && output.trim()!=="她走进房间，轻轻合上门。") failures.push("scope drift");
   if (task.id==="eval-16-dialogue-only" && output.trim().split(/[\r\n\v\f\u0085\u2028\u2029]/u).length!==1) failures.push("more than one line");
-  for (const criterion of Object.keys(task.expectedBehavior)) {
+  for (const [criterion,rule] of Object.entries(task.expectedBehavior)) {
     const review=run.review?.[criterion];
+    const cited=rule?.turn===undefined ? output : turns[rule.turn-1]?.output;
     if (!nonempty(review?.evidence) || meaningful(review.evidence).length<2 || typeof review.pass!=="boolean" ||
-        !nonempty(review.quote) || meaningful(review.quote).length<2 || !output.includes(review.quote)) pending.push(criterion);
+        !nonempty(review.quote) || meaningful(review.quote).length<2 ||
+        typeof cited!=="string" || !cited.includes(review.quote)) pending.push(criterion);
     else if (!review.pass) failures.push(criterion);
   }
   return {id:task.id,runId:run.runId,policy,loaded,failures,pending,status:pending.length?"pending":failures.length?"fail":"pass"};

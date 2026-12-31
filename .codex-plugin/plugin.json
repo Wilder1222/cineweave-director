@@ -1,7 +1,7 @@
 {
   "name": "cineweave-director",
   "version": "3.6.0-rc.1",
-  "description": "中文 AIGC 创作工作流：从统一导演入口进入，按需执行参考、创作、平台适配与评审，交付完整结果。",
+  "description": "中文 AIGC 导演工作流，支持短片与社媒创意多轮共创、参考分析、制作规划、平台适配与评审。",
   "homepage": "https://github.com/Wilder1222/cineweave-director",
   "repository": "https://github.com/Wilder1222/cineweave-director",
   "license": "MIT",
@@ -10,6 +10,8 @@
     "codex",
     "aigc",
     "creative-direction",
+    "creative-exploration",
+    "social-content",
     "worldbuilding",
     "screenwriting",
     "character-design",
@@ -30,13 +32,13 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "CineWeave 导演",
-    "shortDescription": "从剧本题材推荐视觉风格，统筹剧作、资产、分镜、平台适配和评审",
-    "longDescription": "从同一导演入口接收需求，按需分析参考、完成故事和人物场景资产、编写分镜与完整提示词、适配已有母稿或评审修订结果。内部能力返回完整子结果，由入口检查原请求、硬锁与未决项后统一交付。默认中文与同一代理，按需接入 Blender 制作、Houdini 缓存和镜头审片。",
+    "shortDescription": "一起构思短片、策划社媒栏目与复盘，统筹剧作、视觉风格、分镜、平台适配和评审",
+    "longDescription": "和导演从一个声音、一幅画面或一条观众反馈开始，多轮探索短片故事或社媒选题，试写、组合、推翻再改。可以策划系列栏目，结合实际反馈调整下一期。也可直接分析参考、完成剧本和人物场景资产、编写分镜与提示词、适配母稿或评审修订。默认中文，按需接入 Blender 制作、Houdini 缓存和镜头审片。",
     "developerName": "CineWeave",
     "category": "Productivity",
     "capabilities": [],
     "defaultPrompt": [
-      "使用 $cineweave-director，从我的需求开始，按需完成参考分析、创作、平台适配或评审修订，并由入口统一交付完整中文结果。"
+      "使用 $cineweave-director，按我的需求一起探索短片或社媒创意，或直接完成创作、参考分析、平台适配和评审修订。"
     ],
     "brandColor": "#000000"
   }

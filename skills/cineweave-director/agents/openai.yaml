@@ -1,6 +1,6 @@
 interface:
   display_name: "CineWeave 导演"
-  short_description: "从剧本题材推荐视觉风格，统筹剧作、资产、分镜、平台适配和评审"
-  default_prompt: "使用 $cineweave-director，从我的需求开始，按需完成参考分析、创作、平台适配或评审修订，并由入口统一交付完整中文结果。"
+  short_description: "一起构思短片、策划社媒栏目与复盘，统筹剧作、视觉风格、分镜、平台适配和评审"
+  default_prompt: "使用 $cineweave-director，按我的需求一起探索短片或社媒创意，或直接完成创作、参考分析、平台适配和评审修订。"
 policy:
   allow_implicit_invocation: true

@@ -1,11 +1,12 @@
 <p align="center"><img src="assets/cineweave-director-logo.png" alt="CineWeave 导演标志" width="160"></p>
 <h1 align="center">CineWeave 导演</h1>
-<p align="center">中文短片创作、三维预演与审片。</p>
+<p align="center">中文短片与社媒创意共创、三维预演与审片。</p>
 
-从 `$cineweave-director` 开始，直接说明需要的结果。可以只写一条提示词，也可以从剧本走到镜头预演与审片。
+从 `$cineweave-director` 开始。只有一个画面或一句话，也能和导演[一起找方向](#一起找方向)。有明确交付物时可以直接要成稿。
 
 | 工作流能力 | 何时执行 | 返回入口的结果 |
 | --- | --- | --- |
+| 创意探索 | 短片构思、社媒选题、栏目共创或复盘 | 可比较的试写、跟进反馈的新稿或下一期试验 |
 | 导演创作 | 需要需求分析、新母稿、人物场景、动作或分镜 | 当前所需的完整创作稿 |
 | 参考分析 | 需要分析实际素材或整理已声明的参考用途 | 观察、迁移／排除范围、绑定与未决项 |
 | 平台适配 | 已有母稿且需要指定平台的投射 | 忠实复制稿、实际控件及待核对项 |
@@ -19,6 +20,28 @@
 多镜头可按[多镜有声审片](skills/cineweave-director/production/cineweave-3d/references/jobs.md#多镜有声审片)顺排本地 PNG 镜头，在指定帧放置 WAV 音效。先用 `cw.py produce cut.json --plan` 核对时间，再执行渲染与合片。
 
 成片可用 [离线审片台](skills/cineweave-director/production/cineweave-3d/references/jobs.md#逐帧批注与返修) 播放、逐帧查看源图、导出批注。返修后并排查看同帧，核对未指定的镜头和声音计划。
+
+## 一起找方向
+
+可以顺着聊，也可以直接跳到任一轮。导演会沿用当前对话里仍适用的条件，区分“想再试试”和“确定采用”。只探索时不会自动查画风或进入整片制作。
+
+**短片**　[从点子到关键场面](skills/cineweave-director/references/routes/brief-world.md#短片创意)
+
+> 陪我想个 90 秒短片。凌晨的洗衣房只剩两个人，烘干机早就停了，谁都不肯先走。给我 A、B 两种走法。
+>
+> 留 A 的开头，换 B 的代价。不要爱情，只试最后十秒。
+>
+> 这个结尾定了。其他你决定，写完，只给剧本正文。
+
+**社媒**　[从栏目到单篇](skills/cineweave-director/references/routes/brief-world.md#社媒创意运营) · [复盘与下一期](skills/cineweave-director/references/routes/brief-world.md#社媒复盘)
+
+> 想做一个拍下班路的小红书账号。每周只能拍一段空镜，希望大家留言讲自己的故事。陪我试两种玩法。
+>
+> 喜欢第二种，但不要怀旧。排三期，给第一期一个能直接拍的开头。
+>
+> 假设前两条视频发满七天，各有 1200、3000 次播放，收到 18、24 条讲亲身经历的留言。帮我复盘，第三期只改结尾提问。
+
+换会话前可以说“给我一段续聊摘要”，下次粘贴即可继续。也可以把短片发展成栏目，让观众试写番外，正片设定单独保留。策划和复盘使用已有材料或明确标注的假设，不自动采集账号数据或发布内容。
 
 ## 开始创作
 
@@ -75,11 +98,12 @@
 
 1. `node scripts/evaluate-behavior.mjs --plan` 输出盲测任务和题集摘要。显式任务按原文调用，自然任务在目标宿主新会话中原样提交，不附带期望行为。同一任务的追问保留会话，其他任务隔离。不得把指定读取 Skill 的试跑计作隐式触发。涉及附件时记录实际提供的材料，缺失时采用条件稿评分。
 2. 将受信宿主单独采集的记录保存为 captures.json 数组，每条含 `id、sessionId、host、model、version、buildDigest、forced、turns`。每题独立会话。版本和摘要从实际分发目录核算，对照计划值。每轮保存原始 `input、output`，实际可观察加载时标记 `observed=true`，`loaded` 只列本插件实际读取的文件，每项含插件相对路径 `path` 和实际文件 `sha256`。路径统一使用正斜杠，不可把任意路径裁成相同后缀。无轨迹时保持待核。普通纠错与翻译应静默，单句对白与忠实适配允许调用，未点名的导演创作须自然触发。
-3. reviews.json 含 `fingerprint` 和 `runs`。每条保留对应采集字段，追加唯一 `runId`、`reviewer` 和 `review`。按题集各项要求填写布尔 `pass`、复核依据 `evidence`、末轮原文摘录 `quote`。运行 `node scripts/evaluate-behavior.mjs --score reviews.json captures.json`，同宿主模型和构建每题至少三次。脚本检查记录一致性，不能证明自填文件真实或取代人工复核。原始日志脱敏后本地保管，禁止提交私有材料。保留 2.5 回归题，另测方舟 Seedance 2.6 编辑。会话和运行编号仅用英文、数字、点、冒号、下划线或连字符，首字符为字母或数字。摘录与依据须至少两个有效字符。跨模型报告只看同宿主结果 `passedOnHost`，原题集 `complete` 还要求匹配目标模型。
+3. reviews.json 含 `fingerprint` 和 `runs`。每条保留对应采集字段，追加唯一 `runId`、`reviewer` 和 `review`。按题集各项要求填写布尔 `pass`、复核依据 `evidence` 和原文摘录 `quote`。共创题按 `followUp` 数组顺序在同一会话追问，按各项 `turn` 引用指定轮次的回答（首轮为 1，未指定时取末轮）。`exploreThrough` 指仅做创意探索的最后一轮，在此之前及当轮检查简报路由和过早选型、制作的读取记录。运行 `node scripts/evaluate-behavior.mjs --score reviews.json captures.json`，同宿主模型和构建每题至少三次。脚本检查记录一致性，不能证明自填文件真实或取代人工复核。原始日志脱敏后本地保管，禁止提交私有材料。保留 2.5 回归题，另测方舟 Seedance 2.6 编辑。会话和运行编号仅用英文、数字、点、冒号、下划线或连字符，首字符为字母或数字。摘录与依据须至少两个有效字符。跨模型报告只看同宿主结果 `passedOnHost`，原题集 `complete` 还要求匹配目标模型。
 4. `npm run stage:check` 验证示范清单。安装 Python Playwright 及本地 Chrome 的环境再运行 `python -X utf8 scripts/check-svg-layout.py`，可传入其他受信的本地 SVG 板目录。检查原字体及备用字体的文本外框，不验证成片质量。
 
 ## 按需使用的指南
 
+- [多轮共创](skills/cineweave-director/references/routes/brief-world.md#多轮共创)借鉴 [BMad Creative](https://github.com/bmad-code-org/BMAD-METHOD/blob/main/skills/creative/bmad-creative-agent-director/SKILL.md) 的作者反馈与取舍、[Short Film Development](https://github.com/0xhughs/director-skills/blob/main/skills/short-film-development/references/story_development_workflow.md) 的动作与结尾推演、[小红书创作套件](https://github.com/xintu1314/xhs-creator-suite) 的栏目规划与同类内容复盘。直接使用导演入口即可，无需安装这些项目。
 - **剧本自动选风格**　直接给导演剧本或梗概即可。首次创作按[题材、人物关系与关键场面](skills/cineweave-director/references/routes/style.md#从剧本自动推荐视觉风格)给出主推、实际剧情依据与参考画面，再沿用到资产和分镜。指定画风优先，仅正文或局部修订不追加建议。手动复核候选可执行 `node skills/cineweave-director/scripts/read-style-card.mjs --recommend --medium=真人 赛车 决赛 弯道 前任 重逢`。检索只传正向剧情线索，可用 `--exclude=赛车电影` 排除风格。最终选择由导演结合全剧判断。
 - [视频视觉风格库](skills/cineweave-director/references/optional/video-style-presets.md)按视觉风格检索，覆盖 48 组视频原帧与 1 组韩剧剧照。执行 `node skills/cineweave-director/scripts/read-style-card.mjs 三渲二 国风水墨 偶像韩剧 中式古装 中式仙侠` 查看跨模型实例。按编号、原名称或别名可读取单卡。每张卡分别提供风格、首帧及视频提示词。本地素材齐备时，执行 `node scripts/generate-kling-gallery.mjs --all` 重建 `.build/video-style-library/index.html`。原帧按 `frames/SD01-A.png` 等命名，KL 组从原画册读取，独立剧照按 `frames/KR01-A.jpg` 等命名。插件分发文字与来源索引。
 

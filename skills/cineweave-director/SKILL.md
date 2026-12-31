@@ -1,6 +1,6 @@
 ---
 name: cineweave-director
-description: "CineWeave 中文 AIGC 创作入口。适用于写海报、宣传图和单图生图提示词，创作或改编剧本，按题材推荐视觉风格，设计人物场景、分镜、视频提示词及平台适配，分析参考、审片返修。支持 Seedance 2.6（兼容 2.5）、MAGI-2、HappyWan、可灵 Kling 4.5 Preview 动漫适配、Blender 制作和 Houdini 缓存。仅通用校对、直译、计数、拼音、倒序或普通文件操作时不自动调用。明确点名、创作适配、连续性核查与交付验收按请求处理。"
+description: "CineWeave 中文 AIGC 创作入口。适用于多轮共创短片点子、推敲故事，探索社媒账号定位、选题、栏目、单期内容与运营复盘，写海报、宣传图和单图生图提示词，创作或改编剧本，按题材推荐视觉风格，设计人物场景、分镜、视频提示词及平台适配，分析参考、审片返修。支持 Seedance 2.6（兼容 2.5）、MAGI-2、HappyWan、可灵 Kling 4.5 Preview 动漫适配、Blender 制作和 Houdini 缓存。仅通用校对、直译、计数、拼音、倒序或普通文件操作时不自动调用。明确点名、创作适配、连续性核查与交付验收按请求处理。"
 ---
 
 # CineWeave 导演
@@ -15,6 +15,7 @@ description: "CineWeave 中文 AIGC 创作入口。适用于写海报、宣传�
 
 ## 按交付范围工作
 
+- **创意探索**　“陪我想”“再大胆些”“一起做个号”等按[多轮共创](references/routes/brief-world.md#多轮共创)接续，选读同页的短片创意、社媒创意运营或社媒复盘。给具体片段让作者改、混搭或否决。只探索、试写或策划栏目时不自动选画风、不启动整片制作。明确要成稿就按范围直接交付。
 - **单图**　普通海报或单幅提示词直接交稿。写清主体、动作与神态、环境、视点和画幅、留白与准确文字、光源、材质、画法和必要排除项。仅在涉及平台、复杂参考、变体、序列或实际出图时展开图像路由。生成后交付可打开的终稿链接。
 - **单镜**　无指定模型、参考或叙事衔接的固定镜头、环境空镜，直接写画幅、视点与纵深、光源、主体变化、焦点和停留理由。视频补时长、声源和落点，无人空镜排除人物及人影。此类简稿与普通单图无需另读文件。
 - **人物**　普通造型与表演方案直接写身份特征、服装与使用痕迹，再按双方目标设计触发、动作、视线与回应，说明如何拍清接触和结果。涉及真人、跨时期、换装、参考迁移或正式资产再读人物路由。
@@ -28,7 +29,7 @@ description: "CineWeave 中文 AIGC 创作入口。适用于写海报、宣传�
 
 | 用户需要 | 路由与交付物（按需读取） |
 | --- | --- |
-| 明确需求与世界规律 | `brief_world`：[简报与世界](references/routes/brief-world.md) |
+| 创意共创、社媒策划与复盘、需求与世界规律 | `brief_world`：[简报与世界](references/routes/brief-world.md) |
 | 故事／剧本／小说改编 | `story`：[故事](references/routes/story.md) |
 | 人物、服装与表演资产 | `character`：[人物](references/routes/character.md) |
 | 场景、道具与物理光 | `scene`：[场景](references/routes/scene.md) |
@@ -49,6 +50,6 @@ description: "CineWeave 中文 AIGC 创作入口。适用于写海报、宣传�
 
 指定模型按[制作规划](references/routes/production-plan.md#模型交接)和[模型实践](references/optional/video-model-practices-2026-10.md)中对应小节交接。核准产品、入口和模式，未知参数待核。导演母稿与模型适配稿分开，方言、计时与声音标记只进适配稿。未指定模型时，动画、漫改、三渲二和连续动作优先评估 [Kling 4.5 Preview](references/optional/video-model-practices-2026-10.md#kling-45-preview) 的画风和输入兼容性。
 
-完整制作、正式场次、跨阶段交接、节点稿、综合定稿或多集项目查[制作与交接](references/core/operating-model.md#制作与交接)。三维项目按[制作指南](production/cineweave-3d/guide.md)执行相应阶段，完成[同机位试帧](production/cineweave-3d/references/jobs.md#同机位试帧)，仅诊断止于诊断。纯文本不启动渲染。收到 cineweave.director-input/v1 时查[Studio 输入](references/optional/scene-directing-pipeline.md#studio-制作交接的结构化入口)。结构化交接按 [contracts.json](contracts.json) 与[契约索引](resources/contracts/index.json)保留 kind、ID、版本和哈希，不自行解析 `latest`。
+完整制作、正式场次、跨阶段交接、节点稿、综合定稿或多集制作查[制作与交接](references/core/operating-model.md#制作与交接)。三维项目按[制作指南](production/cineweave-3d/guide.md)执行相应阶段，完成[同机位试帧](production/cineweave-3d/references/jobs.md#同机位试帧)，仅诊断止于诊断。纯文本不启动渲染。收到 cineweave.director-input/v1 时查[Studio 输入](references/optional/scene-directing-pipeline.md#studio-制作交接的结构化入口)。结构化交接按 [contracts.json](contracts.json) 与[契约索引](resources/contracts/index.json)保留 kind、ID、版本和哈希，不自行解析 `latest`。
 
 默认导演合并交付。参考分析交 `$cineweave-reference`，平台投射交 `$cineweave-platform`，审查返修交 `$cineweave-review`。缺少独立入口时按主路由内联处理。
