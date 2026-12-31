@@ -82,13 +82,13 @@
 | 参考与修复 | 参考职责分工、可见问题、保留项、最小修改及复查点 |
 
 
-## 3.6 候选版的使用与验证
+## 3.6 的使用与验证
 
 只要一段复制稿、改一句台词或做忠实转换时走快速路径。剧本和分镜按当前阶段交付，完整生产包才展开场次 G0–G7。审查只改用户授权的范围。多轮改稿记录锁定项、暂定项和持物变化，状态重新一致后停止向后修改。
 
 在仓库根目录运行 `node skills/cineweave-director/scripts/read-style-card.mjs --recommend --brief --explain --medium=三渲二 修仙 御剑 云海` 查看组合。保留 HW01 的三渲二画法，只借 WN01 的空间构图。用 `--style=民俗剪纸` 等锁定已有画法，使用 `--exclude=卡号` 排除具体案例。去掉 `--brief` 可看提示词和出处，JSON 模式将 `--json` 放在 `--recommend` 前。读单卡仅需编号。
 
-更新作者源 Markdown 后执行 `node scripts/generate-style-index.mjs` 与 `npm run skills:sync`。衍生的 `resources/style-index.json` 不手改，`npm run validate` 会全量复算。精确编号查卡不依赖其余库的检索目录。构建后执行 `node scripts/check-release-parity.mjs` 对照源码和包，用 `--installed=<实际插件根目录>` 再核对已安装文件。候选标签尚未发布。正式发布核验加 `--release`，需要匹配的安装目录、干净工作树与本地 HEAD 对应标签；该命令不会发布或切换插件。
+更新作者源 Markdown 后执行 `node scripts/generate-style-index.mjs` 与 `npm run skills:sync`。衍生的 `resources/style-index.json` 不手改，`npm run validate` 会全量复算。精确编号查卡不依赖其余库的检索目录。构建后执行 `node scripts/check-release-parity.mjs` 对照源码和包，用 `--installed=<实际插件根目录>` 再核对已安装文件。正式发布核验加 `--release`，需要匹配的安装目录、干净工作树与本地 HEAD 对应标签；该命令不会发布或切换插件。
 
 ### 路由依赖与职责
 
@@ -124,10 +124,10 @@
 
 ## 安装与使用
 
-本地候选版为 3.6.0-rc.1，尚未发布。下列安装命令仍指向已发布的 3.5.0，旧版不含题材推荐。两版使用统一入口 `$cineweave-director`。按版本标签安装，三维工具已随包提供。
+CineWeave Director 3.6.0 使用统一入口 `$cineweave-director`。按版本标签安装，三维工具已随包提供。
 
 ```bash
-codex plugin marketplace add Wilder1222/cineweave-director --ref v3.5.0
+codex plugin marketplace add Wilder1222/cineweave-director --ref v3.6.0
 codex plugin add cineweave-director@cineweave-director
 ```
 
