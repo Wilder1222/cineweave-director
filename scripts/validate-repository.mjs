@@ -17,7 +17,7 @@ const SKILL_PREFIX = `skills/${SKILL_NAME}`;
 const PLUGIN_PATH = ".codex-plugin/plugin.json";
 const MARKETPLACE_PATH = ".agents/plugins/marketplace.json";
 const LICENSE_PATH = "LICENSE";
-const EXPECTED_VERSION = "3.7.0";
+const EXPECTED_VERSION = "3.7.1";
 const REPOSITORY_ARTIFACTS_PATH = "repository-artifacts.json";
 const REPOSITORY_ARTIFACTS_FORMAT = "cineweave-repository-artifacts/v1";
 // Development records never supply runtime files, contracts, or export roots.

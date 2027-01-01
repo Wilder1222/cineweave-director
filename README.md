@@ -134,10 +134,10 @@
 
 ## 安装与使用
 
-CineWeave Director 3.7.0 使用统一入口 `$cineweave-director`。按版本标签安装，三维工具已随包提供。
+CineWeave Director 3.7.1 使用统一入口 `$cineweave-director`。按版本标签安装，三维工具已随包提供。
 
 ```bash
-codex plugin marketplace add Wilder1222/cineweave-director --ref v3.7.0
+codex plugin marketplace add Wilder1222/cineweave-director --ref v3.7.1
 codex plugin add cineweave-director@cineweave-director
 ```
 
@@ -156,6 +156,8 @@ node skills/cineweave-director/scripts/check-shot-review.mjs --camera-language c
 node skills/cineweave-director/scripts/check-change-impact.mjs impact.json
 node skills/cineweave-director/scripts/check-handoff.mjs --project project.json --baseline baseline.json --delivery delivery.json --timeline timeline.json --bindings bindings.json --changed-shot s2
 ```
+
+只核剪辑时间也可直接问“使用 $cineweave-director，按 25 fps 检查这两个源片区间能否原速接满 4 秒，写出还需要看画面的切点”。注明区间是否包含尾帧。没有视频时，时长能核算，切点处的动作和声音仍要回看。
 
 交付检查器检查字数、成片时间线与字幕；视频检查器检查节点、参考声明和生成余量；逐镜检查器检查所选视角的覆盖、结论与未决项；[变更影响检查器](skills/cineweave-director/references/optional/drafts-and-change-impact.md#只读变更影响查询)查询声明字段的消费者、传递影响和依赖待审项。它们不验证真实媒体效果或平台能力。
 

@@ -45,6 +45,16 @@ test("compact drafts load the selected route and respect locks, medium and exclu
   assert.ok(!board.includes("各帧首句"));
   const unrelated=await firstDraft("文件名按拼音排序",{board:true,gallery});
   assert.ok(!unrelated.includes("https://") && !unrelated.includes("!["));
+  assert.doesNotMatch(unrelated,/再查一次/u);
+  const sparse=await firstDraft("动画 小钟摆 在门前轻晃",{story:true,gallery});
+  assert.match(sparse,/暂无匹配样片。.+保留全部限制.+再查一次.+非同题/u);
+  assert.doesNotMatch(sparse,/https?:|!\[/u);
+  const restricted=await firstDraft("动画 小钟摆 在门前轻晃",{story:true,exclude:["HW05"],gallery});
+  assert.doesNotMatch(restricted,/再查一次|HW05/u);
+  const negative=await firstDraft("动画 小钟摆 在门前轻晃，不要定格动画",{story:true,gallery});
+  assert.doesNotMatch(negative,/再查一次|HW05/u);
+  const suggested=await firstDraft("动画 小钟摆 在门前轻晃 定格动画",{story:true,gallery});
+  assert.match(suggested,/HW05 视频时间点（未复看）/u);
   const paper=await firstDraft("动画默剧 山谷飞行 纸艺",{story:true,medium:"二维",gallery});
   assert.match(paper,/近似参考[\s\S]+MG05@r\d+[\s\S]+#t=/u);
   const action=await firstDraft("动画 骑车起跳越过沟渠 手绘",{board:true,gallery});

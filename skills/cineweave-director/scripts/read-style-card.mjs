@@ -573,7 +573,13 @@ export async function firstDraft(brief, {story=false,board=false,noStyle=false,s
       if (report.candidates[0].approximate)
         parts.push("画法为近似参考。只借匹配的材质或动作，保留原题的媒介、角色与场景。");
       parts.push("对照卡注与关键动作，只选最贴合的一张。原样附上这一张的图片行和紧接的出处行，保留“未复看”。缺图只附出处。",frameText(cards));
-    } else parts.push(report.status==="suppressed"?"跳过推荐。":"暂无匹配样片。按剧情给原创画法，勿虚构参考。");
+    } else if (report.status==="suppressed") parts.push("跳过推荐。");
+    else {
+      const canChoose=!report.excluded.length && !storyEvidence(brief).hasExclusion;
+      parts.push("暂无匹配样片。"+(canChoose
+        ?"若已能据动作选定具体画法，保留全部限制，原命令加上画法名再查一次。命中只借画法，注明非同题。"
+        :"")+"仍无匹配就给原创画法，勿虚构参考。");
+    }
   }
   return parts.join("\n\n");
 }
